@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { findById, notifyCatalogChanged, SwitchRow } from "../../../src/admin/catalogUi";
+import { findById, notifyCatalogChanged, SwitchRow, useVisitKey } from "../../../src/admin/catalogUi";
 import { useApi } from "../../../src/api/ApiProvider";
 import type { Offer } from "../../../src/api/types";
 import { BackHeader } from "../../../src/components/BackHeader";
@@ -23,7 +23,8 @@ export default function OfferScreen() {
   const api = useApi();
   const { id } = useLocalSearchParams<{ id: string }>();
   const existingId = id && id !== "new" && /^\d+$/.test(id) ? Number(id) : null;
-  const state = useFetch<Offer | null>(() => (existingId === null ? Promise.resolve(null) : findById<Offer>(api, "/api/admin/offers", existingId)), [api, existingId]);
+  const visit = useVisitKey();
+  const state = useFetch<Offer | null>(() => (existingId === null ? Promise.resolve(null) : findById<Offer>(api, "/api/admin/offers", existingId)), [api, existingId, visit]);
   return (
     <>
       <BackHeader title={existingId === null ? "Add offer" : "Edit offer"} />
@@ -32,7 +33,7 @@ export default function OfferScreen() {
       ) : state.loading && state.data === null ? (
         <PageLoader />
       ) : (
-        <OfferForm key={existingId ?? "new"} existingId={existingId} initial={state.data} />
+        <OfferForm key={`${existingId ?? "new"}-${visit}`} existingId={existingId} initial={state.data} />
       )}
     </>
   );

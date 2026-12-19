@@ -96,7 +96,7 @@ const files = {
   "admin/index": AdminIndex,
   "admin/employees": Employees,
   "admin/shop-profile": ShopProfile,
-  "admin/products/index": () => <Text>Coming soon</Text>,
+  "admin/products/index": () => <Text>Products page</Text>,
   "admin/more": More,
   "admin/bookings": () => <Text>Bookings page</Text>,
   "admin/customers/index": () => <Text>Customers page</Text>,
@@ -197,7 +197,7 @@ describe("admin shell", () => {
     await renderRouter(files, { initialUrl: "/admin" });
     await openMore();
     await fireEvent.press(await screen.findByLabelText("Products"));
-    expect(await screen.findByText("Coming soon")).toBeTruthy();
+    expect(await screen.findByText("Products page")).toBeTruthy();
     expect(screen).toHavePathname("/admin/products");
     await openMore();
     expect((await screen.findByLabelText("Products")).props.accessibilityState.selected).toBe(true);

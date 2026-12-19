@@ -1,0 +1,130 @@
+import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import * as ImagePicker from "expo-image-picker";
+import { renderRouter } from "expo-router/testing-library";
+import { Text } from "react-native";
+import AdminLayout from "../../app/admin/_layout";
+import OfferForm from "../../app/admin/offers/[id]";
+import Offers from "../../app/admin/offers/index";
+import ProductForm from "../../app/admin/products/[id]";
+import Products from "../../app/admin/products/index";
+import { ApiProvider } from "../api/ApiProvider";
+import { __resetApiForTests, getApi } from "../api/client";
+import { __resetTokensForTests, saveTokens } from "../api/tokenStore";
+import type { AuthTokens } from "../api/types";
+import { AuthProvider } from "../auth/AuthContext";
+import type { MockClient } from "../mock/MockClient";
+import { DEMO_STAFF } from "../mock/seed";
+import { markIntentionalLogout } from "./logoutIntent";
+
+// Real expo-router here (no router mock): these cover what a mocked router cannot, i.e. tab screens that stay mounted.
+const mockStore = new Map<string, string>();
+jest.mock("expo-secure-store", () => ({
+  getItemAsync: async (k: string) => mockStore.get(k) ?? null,
+  setItemAsync: async (k: string, v: string) => void mockStore.set(k, v),
+  deleteItemAsync: async (k: string) => void mockStore.delete(k),
+}));
+jest.mock("react-native-safe-area-context", () => require("react-native-safe-area-context/jest/mock").default);
+jest.mock("expo-image-picker", () => ({
+  requestCameraPermissionsAsync: jest.fn(async () => ({ granted: true })),
+  launchCameraAsync: jest.fn(),
+  launchImageLibraryAsync: jest.fn(),
+}));
+
+function RootLayout() {
+  const { Slot } = require("expo-router");
+  return (
+    <ApiProvider>
+      <AuthProvider>
+        <Slot />
+      </AuthProvider>
+    </ApiProvider>
+  );
+}
+const stub = (t: string) => () => <Text>{t}</Text>;
+const files = {
+  _layout: RootLayout,
+  "(public)/index": stub("Public home"),
+  "admin/_layout": AdminLayout,
+  "admin/login": stub("login"),
+  "admin/index": stub("Dashboard page"),
+  "admin/more": stub("more"),
+  "admin/bookings": stub("bookings"),
+  "admin/customers/index": stub("customers"),
+  "admin/invoices/index": stub("invoices"),
+  "admin/stock": stub("stock"),
+  "admin/employees": stub("employees"),
+  "admin/shop-profile": stub("shop"),
+  "admin/products/index": Products,
+  "admin/products/[id]": ProductForm,
+  "admin/offers/index": Offers,
+  "admin/offers/[id]": OfferForm,
+};
+
+jest.setTimeout(30000);
+const T = { timeout: 5000 };
+let db: MockClient["db"];
+
+beforeEach(async () => {
+  markIntentionalLogout(false);
+  mockStore.clear();
+  __resetTokensForTests();
+  __resetApiForTests();
+  delete process.env.EXPO_PUBLIC_API_URL;
+  const api = getApi() as MockClient;
+  (api as unknown as { latencyMs: number }).latencyMs = 0;
+  db = api.db;
+  await saveTokens(await api.post<AuthTokens>("/api/auth/login", DEMO_STAFF));
+  (ImagePicker.launchImageLibraryAsync as jest.Mock).mockReset();
+});
+
+const field = (label: string) => screen.findByLabelText(label, undefined, T);
+
+describe("admin forms with the real router", () => {
+  it("two product creates in a row make two products; back lands on the list", async () => {
+    await renderRouter(files, { initialUrl: "/admin/products" });
+    const before = db.products.length;
+    for (const [name, price] of [["Alpha One", "100"], ["Beta Two", "200"]]) {
+      await fireEvent.press(await screen.findByText("Add product", undefined, T));
+      const nameField = await field("Name");
+      expect(nameField.props.value).toBe(""); // fresh form, not the previous product
+      await fireEvent.changeText(nameField, name);
+      await fireEvent.changeText(screen.getByLabelText("Price"), price);
+      await fireEvent.press(screen.getByText("Save"));
+      await waitFor(() => expect(screen).toHavePathname("/admin/products"), T);
+      await waitFor(() => expect(db.products.some((p) => p.name === name)).toBe(true), T);
+    }
+    expect(db.products).toHaveLength(before + 2);
+    expect(db.products.find((p) => p.name === "Alpha One")!.price).toBe("100.00");
+    expect(await screen.findByText("Products", undefined, T)).toBeTruthy();
+  });
+
+  it("re-opening a product drops unsaved edits and shows server data", async () => {
+    await renderRouter(files, { initialUrl: "/admin/products" });
+    const p = [...db.products].sort((a, b) => b.id - a.id)[0];
+    await fireEvent.press(await screen.findByLabelText(`Edit ${p.name}`, undefined, T));
+    await fireEvent.changeText(await screen.findByDisplayValue(p.name, undefined, T), "Unsaved junk");
+    await fireEvent.press(screen.getByLabelText("Go back"));
+    await waitFor(() => expect(screen).toHavePathname("/admin/products"), T);
+    await fireEvent.press(await screen.findByLabelText(`Edit ${p.name}`, undefined, T));
+    expect(await screen.findByDisplayValue(p.name, undefined, T)).toBeTruthy();
+    expect(screen.queryByDisplayValue("Unsaved junk")).toBeNull();
+  });
+
+  it("two offer creates in a row make two offers; back lands on the list", async () => {
+    await renderRouter(files, { initialUrl: "/admin/offers" });
+    const before = db.offers.length;
+    for (const title of ["Offer A", "Offer B"]) {
+      (ImagePicker.launchImageLibraryAsync as jest.Mock).mockResolvedValueOnce({ canceled: false, assets: [{ uri: "file:///o.jpg", mimeType: "image/jpeg" }] });
+      await fireEvent.press(await screen.findByText("Add offer", undefined, T));
+      const t = await field("Title");
+      expect(t.props.value).toBe("");
+      await fireEvent.changeText(t, title);
+      await fireEvent.press(screen.getByText("Choose from gallery"));
+      await screen.findByLabelText("Photo 1 preview", undefined, T);
+      await fireEvent.press(screen.getByText("Save"));
+      await waitFor(() => expect(screen).toHavePathname("/admin/offers"), T);
+      await waitFor(() => expect(db.offers.some((o) => o.title === title)).toBe(true), T);
+    }
+    expect(db.offers).toHaveLength(before + 2);
+  });
+});

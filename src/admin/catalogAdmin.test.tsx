@@ -30,6 +30,7 @@ const mockPush = jest.fn();
 jest.mock("expo-router", () => ({
   useRouter: () => ({ back: mockBack, replace: jest.fn(), canGoBack: () => true, push: mockPush }),
   useLocalSearchParams: () => ({ id: mockId }),
+  useFocusEffect: (cb: () => void) => require("react").useEffect(cb, []),
 }));
 jest.mock("../auth/AuthContext", () => ({ useAuth: () => ({ user: { role: (globalThis as { __role?: string }).__role ?? "employee" } }) }));
 

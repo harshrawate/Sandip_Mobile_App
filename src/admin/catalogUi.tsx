@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useFocusEffect } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
 import { StyleSheet, Switch, Text, View } from "react-native";
 import type { ApiClient } from "../api/client";
 import { Button } from "../components/Button";
@@ -13,6 +14,17 @@ export function useCatalogChanged(reload: () => void): void {
     listeners.add(reload);
     return () => void listeners.delete(reload);
   }, [reload]);
+}
+
+/**
+ * Number that changes every time the screen loses focus. Tab screens stay mounted, so a form screen uses it in its
+ * fetch deps and as part of its form `key`: each visit starts from fresh server data and empty local state
+ * (no leftover "created" id, no unsaved edits from a previous visit). Reuse it for every admin form screen.
+ */
+export function useVisitKey(): number {
+  const [visit, setVisit] = useState(0);
+  useFocusEffect(useCallback(() => () => setVisit((v) => v + 1), []));
+  return visit;
 }
 
 /** Walks an admin list page by page until the row with `id` turns up (the backend has no admin get-by-id). */
@@ -83,10 +95,6 @@ export function Badge({ label, tone = "muted" }: { label: string; tone?: "muted"
   );
 }
 
-export function FormSection({ children }: { children: ReactNode }) {
-  return <View style={styles.section}>{children}</View>;
-}
-
 const styles = StyleSheet.create({
   switchRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 48, marginBottom: spacing.sm },
   switchLabel: { flex: 1, fontSize: font.md, color: colors.ink },
@@ -99,5 +107,4 @@ const styles = StyleSheet.create({
   badgeGreen: { backgroundColor: colors.green50, borderColor: colors.green600 },
   badgeRed: { borderColor: colors.danger },
   badgeText: { fontSize: font.xs, fontWeight: "600", color: colors.muted },
-  section: { marginBottom: spacing.lg, gap: spacing.sm },
 });

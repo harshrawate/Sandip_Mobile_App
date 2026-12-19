@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { findById, notifyCatalogChanged, PRICE_HELP, SwitchRow } from "../../../src/admin/catalogUi";
+import { findById, notifyCatalogChanged, PRICE_HELP, SwitchRow, useVisitKey } from "../../../src/admin/catalogUi";
 import { useApi } from "../../../src/api/ApiProvider";
 import type { Category, Product, ProductImage } from "../../../src/api/types";
 import { useAuth } from "../../../src/auth/AuthContext";
@@ -26,13 +26,14 @@ export default function ProductScreen() {
   const api = useApi();
   const { id } = useLocalSearchParams<{ id: string }>();
   const existingId = id && id !== "new" && /^\d+$/.test(id) ? Number(id) : null;
+  const visit = useVisitKey();
   const state = useFetch<Loaded>(async () => {
     const [categories, product] = await Promise.all([
       api.get<Category[]>("/api/categories"),
       existingId === null ? Promise.resolve(null) : findById<Product>(api, "/api/admin/products", existingId),
     ]);
     return { categories, product };
-  }, [api, existingId]);
+  }, [api, existingId, visit]);
 
   return (
     <>
@@ -42,7 +43,7 @@ export default function ProductScreen() {
       ) : state.data === null ? (
         <PageLoader />
       ) : (
-        <ProductForm key={existingId ?? "new"} existingId={existingId} categories={state.data.categories} initial={state.data.product} />
+        <ProductForm key={`${existingId ?? "new"}-${visit}`} existingId={existingId} categories={state.data.categories} initial={state.data.product} />
       )}
     </>
   );
