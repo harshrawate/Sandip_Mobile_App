@@ -36,6 +36,9 @@ export default function AdminLayout() {
     if (user) markIntentionalLogout(false);
   }, [user]);
 
+  // Consume the intent once the admin area is left, so a later anonymous visit to /admin goes to the login screen.
+  useEffect(() => () => markIntentionalLogout(false), []);
+
   if (loading) return <PageLoader />;
   if (restoreFailed) return <ErrorRetry message="Could not reach the server to restore your session." onRetry={retryRestore} />;
   if (!onLogin) {

@@ -1,6 +1,5 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { markIntentionalLogout } from "./logoutIntent";
-import { act } from "@testing-library/react-native";
 import { router } from "expo-router";
 import { renderRouter } from "expo-router/testing-library";
 import { View, Text } from "react-native";
@@ -24,6 +23,25 @@ jest.mock("expo-secure-store", () => ({
 }));
 jest.mock("react-native-safe-area-context", () => require("react-native-safe-area-context/jest/mock").default);
 
+// Lets a test hold back navigation by replace(): calls queue up until flushed, like a router that commits on a later tick.
+const mockDeferred: { on: boolean; queue: (() => void)[] } = { on: false, queue: [] };
+jest.mock("expo-router", () => {
+  const actual = jest.requireActual("expo-router");
+  return {
+    ...actual,
+    useRouter: () => {
+      const r = actual.useRouter();
+      return {
+        ...r,
+        replace: (...a: unknown[]) => {
+          if (mockDeferred.on) mockDeferred.queue.push(() => r.replace(...a));
+          else r.replace(...a);
+        },
+      };
+    },
+  };
+});
+
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 const person = (role: string) => ({ id: 1, name: "Asha", email: "a@b.c", role, is_active: true });
@@ -36,6 +54,8 @@ beforeEach(() => {
     if (!String(a[0]).includes("act(")) err(...a);
   });
   markIntentionalLogout(false);
+  mockDeferred.on = false;
+  mockDeferred.queue = [];
   mockStore.clear();
   __resetTokensForTests();
   __resetApiForTests();
@@ -231,13 +251,29 @@ describe("admin shell", () => {
     await renderRouter(files, { initialUrl: "/admin" });
     await openMore();
     const logoutRow = await screen.findByLabelText("Logout");
-    const spy = jest.spyOn(router, "replace").mockImplementation(() => undefined);
+    mockDeferred.on = true;
     await fireEvent.press(logoutRow);
+    // The component's own replace("/") has not committed; the guard alone must route to the public home.
     expect(await screen.findByText("Public home")).toBeTruthy();
     expect(screen).toHavePathname("/");
-    await waitFor(() => expect(mockStore.has("refresh_token")).toBe(false)); // storage delete finished
+    expect(mockDeferred.queue.length).toBe(1);
+    await act(async () => mockDeferred.queue.splice(0).forEach((f) => f()));
+    expect(screen).toHavePathname("/");
+    await waitFor(() => expect(mockStore.has("refresh_token")).toBe(false));
     expect(await getRefreshToken()).toBeNull();
-    spy.mockRestore();
+  });
+
+  it("after an intentional logout, a later anonymous visit to /admin goes to login", async () => {
+    signedIn("admin");
+    await renderRouter(files, { initialUrl: "/admin" });
+    await openMore();
+    await fireEvent.press(await screen.findByLabelText("Logout"));
+    expect(await screen.findByText("Public home")).toBeTruthy();
+    await waitFor(() => expect(mockStore.has("refresh_token")).toBe(false));
+    // No manual flag reset here: the intent must have been consumed by leaving the admin area.
+    await act(async () => router.navigate("/admin"));
+    expect(await screen.findByText("Sign in")).toBeTruthy();
+    expect(screen).toHavePathname("/admin/login");
   });
 
   it("a forced logout (failed refresh) still goes to the login screen", async () => {
