@@ -78,6 +78,6 @@ const styles = StyleSheet.create({
   priceRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", columnGap: spacing.sm },
   price: { fontSize: font.md, fontWeight: "700", color: colors.green700 },
   mrp: { fontSize: font.xs, color: colors.muted, textDecorationLine: "line-through" },
-  off: { fontSize: font.xs, fontWeight: "600", color: colors.green600 },
+  off: { fontSize: font.xs, fontWeight: "600", color: colors.green700 },
   out: { fontSize: font.xs, color: colors.danger },
 });

@@ -24,18 +24,24 @@ export interface ShopDetails {
   whatsapp: string;
   address: string;
   hours: string;
+  /** False when the profile has no real phone (missing, invalid or the placeholder); hide Call. */
+  hasPhone: boolean;
+  /** False when there is no real WhatsApp number; hide WhatsApp. */
+  hasWhatsapp: boolean;
   /** Always http(s). */
   mapUrl: string;
   aboutText: string;
 }
 
 const SAFE_URL = /^https?:\/\//i;
+// shopConfig placeholder number: never offered as a working Call/WhatsApp action.
+const PLACEHOLDER_TEN = SHOP_PHONE.slice(-10);
 const TEN = /^[6-9]\d{9}$/;
 
 function tenDigits(v: string | undefined): string {
   const d = (v ?? "").replace(/\D/g, "");
   const ten = d.length > 10 ? d.slice(-10) : d;
-  return TEN.test(ten) ? ten : "";
+  return TEN.test(ten) && ten !== PLACEHOLDER_TEN ? ten : "";
 }
 
 export function resolveProfile(p: Partial<ShopProfile> | null): ShopDetails {
@@ -46,6 +52,8 @@ export function resolveProfile(p: Partial<ShopProfile> | null): ShopDetails {
     tagline: p?.tagline?.trim() || SHOP_TAGLINE,
     phone: phone ? `+91${phone}` : SHOP_PHONE,
     phoneDisplay: phone ? `+91 ${phone.slice(0, 5)} ${phone.slice(5)}` : SHOP_PHONE_DISPLAY,
+    hasPhone: !!phone,
+    hasWhatsapp: !!wa,
     whatsapp: wa ? `91${wa}` : SHOP_WHATSAPP,
     address: p?.address?.trim() || SHOP_ADDRESS,
     hours: p?.hours?.trim() || SHOP_HOURS,
@@ -56,9 +64,12 @@ export function resolveProfile(p: Partial<ShopProfile> | null): ShopDetails {
 
 // Only successes are cached, so a failed fetch is retried on the next mount.
 let cached: ShopDetails | null = null;
+// One request shared by all concurrent mounts; cleared on failure so the next mount retries.
+let inflight: Promise<ShopDetails> | null = null;
 
 export function __resetShopProfileForTests(): void {
   cached = null;
+  inflight = null;
 }
 
 interface Value {
@@ -77,11 +88,20 @@ export function ShopProfileProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (cached) return;
     let alive = true;
-    api.get<ShopProfile>("/api/shop-profile").then(
-      (p) => {
-        cached = resolveProfile(p);
+    if (!inflight) {
+      const req = api.get<ShopProfile>("/api/shop-profile").then(
+        (p) => (cached = resolveProfile(p)),
+        (e: unknown) => {
+          if (inflight === req) inflight = null;
+          throw e;
+        },
+      );
+      inflight = req;
+    }
+    inflight.then(
+      (d) => {
         if (alive) {
-          setProfile(cached);
+          setProfile(d);
           setLoading(false);
         }
       },

@@ -78,6 +78,74 @@ test("shows retry on failure", async () => {
   expect(await screen.findByText("Try again")).toBeTruthy();
 });
 
+test("empty search term navigates to plain /shop", async () => {
+  await render(app(new TestClient()));
+  const input = screen.getByLabelText("Search products");
+  await fireEvent.changeText(input, "   ");
+  await fireEvent(input, "submitEditing");
+  expect(mockPush).toHaveBeenCalledWith({ pathname: "/shop" });
+});
+
+test("placeholder or invalid phone hides Call and WhatsApp", async () => {
+  for (const phone of ["", "12345", "9999999999", "+91 99999 99999"]) {
+    __resetShopProfileForTests();
+    const client = new TestClient({ "/api/shop-profile": () => ({ shop_name: "Y", phone, whatsapp: phone }) });
+    const r = await render(app(client));
+    await waitFor(() => expect(screen.getAllByText("Y").length).toBeGreaterThan(0));
+    expect(screen.queryByText("Call")).toBeNull();
+    expect(screen.queryByText("WhatsApp")).toBeNull();
+    expect(screen.getByText("Map")).toBeTruthy();
+    await r.unmount();
+  }
+});
+
+test("failed shop profile (placeholder phone) hides Call", async () => {
+  await render(app(new TestClient({ "/api/shop-profile": () => Promise.reject(new Error("x")) })));
+  await waitFor(() => expect(screen.queryByTestId("name-skeleton")).toBeNull());
+  expect(screen.queryByText("Call")).toBeNull();
+});
+
+test("both lists failing show one retry; featured error keeps its heading", async () => {
+  const fail = () => Promise.reject(new Error("x"));
+  await render(app(new TestClient({ "/api/categories": fail, "/api/products": fail })));
+  expect(await screen.findAllByText("Try again")).toHaveLength(1);
+  expect(screen.queryByText("Categories")).toBeNull();
+});
+
+test("featured-only failure shows heading with retry", async () => {
+  await render(app(new TestClient({ "/api/products": () => Promise.reject(new Error("x")) })));
+  expect(await screen.findByText("Try again")).toBeTruthy();
+  expect(screen.getByText("Featured products")).toBeTruthy();
+});
+
+test("name is a skeleton while the profile loads", async () => {
+  let release!: () => void;
+  const gate = new Promise<void>((r) => (release = r));
+  await render(app(new TestClient({ "/api/shop-profile": () => gate.then(() => ({ shop_name: "Z", phone: "9999900000" })) })));
+  expect(screen.getByTestId("name-skeleton")).toBeTruthy();
+  expect(screen.queryByText(SHOP_NAME)).toBeNull();
+  release();
+  await waitFor(() => expect(screen.getAllByText("Z").length).toBeGreaterThan(0));
+});
+
+test("concurrent providers share one profile request", async () => {
+  let calls = 0;
+  const client = new TestClient({
+    "/api/shop-profile": () => {
+      calls++;
+      return { shop_name: "One" };
+    },
+  });
+  await render(
+    <ApiProvider client={client}>
+      <ShopProfileProvider><Probe /></ShopProfileProvider>
+      <ShopProfileProvider><Probe /></ShopProfileProvider>
+    </ApiProvider>,
+  );
+  await waitFor(() => expect(screen.getAllByText("One|ready")).toHaveLength(2));
+  expect(calls).toBe(1);
+});
+
 test("search submit navigates to shop with q", async () => {
   await render(app(new TestClient()));
   const input = screen.getByLabelText("Search products");
