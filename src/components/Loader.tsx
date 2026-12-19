@@ -41,7 +41,7 @@ export function useReduceMotion(): boolean {
 }
 
 /** Opacity pulse; stays static when `reduce` is set. */
-function Pulse({ style, reduce }: { style: ViewStyle; reduce: boolean }) {
+export function Pulse({ style, reduce }: { style: ViewStyle; reduce: boolean }) {
   const opacity = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
