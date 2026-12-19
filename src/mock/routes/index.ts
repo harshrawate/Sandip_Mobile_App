@@ -1,5 +1,6 @@
 import type { TokenTtl } from "../auth";
 import type { Router } from "../router";
+import { registerAdminRoutes } from "./admin";
 import { registerAuthRoutes } from "./auth";
 import { registerPublicRoutes } from "./public";
 
@@ -10,4 +11,5 @@ import { registerPublicRoutes } from "./public";
 export function registerAllRoutes(r: Router, ttl: () => TokenTtl): void {
   registerPublicRoutes(r);
   registerAuthRoutes(r, ttl);
+  registerAdminRoutes(r);
 }

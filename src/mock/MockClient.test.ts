@@ -4,8 +4,8 @@ import { Router } from "./router";
 import { DEMO_IMAGE_FILES, demoAsset, demoUrl } from "./images";
 import { createSeededDb } from "./seed";
 import { resolveMediaUrl } from "../api/client";
-import { __resetTokensForTests } from "../api/tokenStore";
-import type { OfferPublic, Product } from "../api/types";
+import { __resetTokensForTests, saveTokens } from "../api/tokenStore";
+import type { AuthTokens, OfferPublic, Product } from "../api/types";
 import * as fs from "fs";
 import * as path from "path";
 
@@ -156,5 +156,15 @@ describe("MockClient", () => {
     o2.starts_on = "2026-12-21"; // starts tomorrow -> hidden
     o3.is_active = false;
     expect(await api.get<OfferPublic[]>("/api/offers")).toEqual([]);
+  });
+});
+
+describe("admin stub routes", () => {
+  it("ping allows staff, admin-only rejects employees with 403 and anonymous with 401", async () => {
+    const c = new MockClient();
+    await expect(c.get("/api/admin/ping")).rejects.toMatchObject({ status: 401 });
+    await saveTokens(await c.post<AuthTokens>("/api/auth/login", { email: "staff@demo.local", password: "staff12345" }));
+    await expect(c.get("/api/admin/ping")).resolves.toEqual({ ok: true });
+    await expect(c.get("/api/admin/admin-only")).rejects.toMatchObject({ status: 403 });
   });
 });
