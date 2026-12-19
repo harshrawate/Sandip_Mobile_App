@@ -18,7 +18,7 @@ export function uploadedImage(body: unknown): UploadFile {
 }
 
 /** Decimal(max_digits=12, decimal_places=2, ge=0) as FastAPI would parse it; returns the fixed 2-decimal string. */
-function money(field: string, v: unknown, errors: FieldError[]): string | undefined {
+export function money(field: string, v: unknown, errors: FieldError[]): string | undefined {
   const raw = typeof v === "number" ? String(v) : v;
   if (typeof raw !== "string" || !/^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(raw.trim())) {
     errors.push(fieldError(["body", field], "Input should be a valid decimal", "decimal_parsing"));
@@ -41,7 +41,7 @@ function money(field: string, v: unknown, errors: FieldError[]): string | undefi
   return Number(t).toFixed(2);
 }
 
-function text(b: Record<string, unknown>, field: string, max: number, errors: FieldError[], min = 0): string | undefined {
+export function text(b: Record<string, unknown>, field: string, max: number, errors: FieldError[], min = 0): string | undefined {
   const v = b[field];
   if (typeof v !== "string") {
     errors.push(wrongType(field, "string"));

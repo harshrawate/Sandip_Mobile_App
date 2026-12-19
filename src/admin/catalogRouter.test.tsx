@@ -3,6 +3,8 @@ import * as ImagePicker from "expo-image-picker";
 import { renderRouter } from "expo-router/testing-library";
 import { Text } from "react-native";
 import AdminLayout from "../../app/admin/_layout";
+import CustomerForm from "../../app/admin/customers/[id]";
+import Customers from "../../app/admin/customers/index";
 import OfferForm from "../../app/admin/offers/[id]";
 import Offers from "../../app/admin/offers/index";
 import ProductForm from "../../app/admin/products/[id]";
@@ -49,7 +51,8 @@ const files = {
   "admin/index": stub("Dashboard page"),
   "admin/more": stub("more"),
   "admin/bookings": stub("bookings"),
-  "admin/customers/index": stub("customers"),
+  "admin/customers/index": Customers,
+  "admin/customers/[id]": CustomerForm,
   "admin/invoices/index": stub("invoices"),
   "admin/stock": stub("stock"),
   "admin/employees": stub("employees"),
@@ -126,5 +129,32 @@ describe("admin forms with the real router", () => {
       await waitFor(() => expect(db.offers.some((o) => o.title === title)).toBe(true), T);
     }
     expect(db.offers).toHaveLength(before + 2);
+  });
+
+  it("two customer creates in a row make two customers; back lands on the list", async () => {
+    await renderRouter(files, { initialUrl: "/admin/customers" });
+    const before = db.customers.length;
+    for (const [name, phone] of [["Cust A", "9000000001"], ["Cust B", "9000000002"]]) {
+      await fireEvent.press(await screen.findByText("Add customer", undefined, T));
+      const n = await field("Name");
+      expect(n.props.value).toBe("");
+      await fireEvent.changeText(n, name);
+      await fireEvent.changeText(screen.getByLabelText("Phone"), phone);
+      await fireEvent.press(screen.getByText("Save"));
+      await waitFor(() => expect(screen).toHavePathname("/admin/customers"), T);
+      await waitFor(() => expect(db.customers.some((c) => c.name === name)).toBe(true), T);
+    }
+    expect(db.customers).toHaveLength(before + 2);
+  });
+
+  it("re-opening a customer drops unsaved edits and shows server data", async () => {
+    await renderRouter(files, { initialUrl: "/admin/customers" });
+    await fireEvent.press(await screen.findByLabelText("Edit Asha Patil", undefined, T));
+    await fireEvent.changeText(await screen.findByDisplayValue("Asha Patil", undefined, T), "Unsaved junk");
+    await fireEvent.press(screen.getByLabelText("Go back"));
+    await waitFor(() => expect(screen).toHavePathname("/admin/customers"), T);
+    await fireEvent.press(await screen.findByLabelText("Edit Asha Patil", undefined, T));
+    expect(await screen.findByDisplayValue("Asha Patil", undefined, T)).toBeTruthy();
+    expect(screen.queryByDisplayValue("Unsaved junk")).toBeNull();
   });
 });

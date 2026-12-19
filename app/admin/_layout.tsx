@@ -81,6 +81,7 @@ export default function AdminLayout() {
         <Tabs.Screen name="index" options={{ title: "Dashboard", tabBarIcon: icon("speedometer-outline", "speedometer") }} />
         <Tabs.Screen name="bookings" options={{ title: "Bookings", tabBarIcon: icon("calendar-outline", "calendar") }} />
         <Tabs.Screen name="customers/index" options={{ title: "Customers", tabBarIcon: icon("people-outline", "people") }} />
+        <Tabs.Screen name="customers/[id]" options={HIDDEN} />
         <Tabs.Screen name="invoices/index" options={{ title: "Invoices", tabBarIcon: icon("receipt-outline", "receipt") }} />
         <Tabs.Screen
           name="more"

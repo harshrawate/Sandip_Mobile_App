@@ -3,6 +3,7 @@ import type { Router } from "../router";
 import { registerAdminRoutes } from "./admin";
 import { registerAuthRoutes } from "./auth";
 import { registerBookingRoutes } from "./bookings";
+import { registerCustomerRoutes } from "./customers";
 import { registerDashboardRoutes } from "./dashboard";
 import { registerOfferRoutes } from "./offers";
 import { registerProductRoutes } from "./products";
@@ -20,4 +21,5 @@ export function registerAllRoutes(r: Router, ttl: () => TokenTtl): void {
   registerBookingRoutes(r);
   registerProductRoutes(r);
   registerOfferRoutes(r);
+  registerCustomerRoutes(r);
 }
