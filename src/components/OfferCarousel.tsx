@@ -21,6 +21,8 @@ import { useReduceMotion } from "./Loader";
 
 export const OFFER_INTERVAL_MS = 4000;
 const ASPECT = 16 / 7;
+const MAX_W = 720;
+const SCROLL_IDLE_MS = 150;
 const isBackground = (s: string | null | undefined) => s === "background" || s === "inactive";
 
 /** `offers === null` shows the skeleton in the same box; an empty list renders nothing. */
@@ -34,6 +36,9 @@ export function OfferCarousel({ offers }: { offers: OfferPublic[] | null }) {
   const [active, setActive] = useState(!isBackground(AppState.currentState));
   const list = useRef<FlatList<OfferPublic>>(null);
   const dragged = useRef(false);
+  const programmatic = useRef(false);
+  const progTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const count = offers?.length ?? 0;
 
   useEffect(() => {
@@ -41,19 +46,46 @@ export function OfferCarousel({ offers }: { offers: OfferPublic[] | null }) {
     return () => sub?.remove();
   }, []);
 
+  useEffect(
+    () => () => {
+      if (progTimer.current) clearTimeout(progTimer.current);
+      if (idleTimer.current) clearTimeout(idleTimer.current);
+    },
+    [],
+  );
+
+  /** Scroll without the resulting scroll events being mistaken for a user drag. */
+  const scrollTo = useCallback((i: number, animated: boolean) => {
+    programmatic.current = true;
+    if (progTimer.current) clearTimeout(progTimer.current);
+    progTimer.current = setTimeout(() => (programmatic.current = false), animated ? 700 : 80);
+    try {
+      list.current?.scrollToIndex({ index: i, animated });
+    } catch {
+      /* list not laid out yet */
+    }
+  }, []);
+
   const goTo = useCallback(
     (i: number) => {
       if (count === 0) return;
       const next = ((i % count) + count) % count;
       setIndex(next);
-      try {
-        list.current?.scrollToIndex({ index: next, animated: !reduce });
-      } catch {
-        /* list not laid out yet */
-      }
+      scrollTo(next, !reduce);
     },
-    [count, reduce],
+    [count, reduce, scrollTo],
   );
+
+  const indexRef = useRef(index);
+  indexRef.current = index;
+  const firstWidth = useRef(true);
+  useEffect(() => {
+    if (firstWidth.current) {
+      firstWidth.current = false;
+      return;
+    }
+    scrollTo(indexRef.current, false); // keep the current slide aligned after a resize/rotation
+  }, [width, scrollTo]);
 
   const paused = touching || !active;
   useEffect(() => {
@@ -76,10 +108,24 @@ export function OfferCarousel({ offers }: { offers: OfferPublic[] | null }) {
     else Linking.openURL(target).catch(() => undefined);
   };
 
-  const settle = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+  const syncIndex = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const i = Math.round(e.nativeEvent.contentOffset.x / width);
-    if (i >= 0 && i < count) setIndex(i);
+    if (i >= 0 && i < count && i !== index) setIndex(i);
+  };
+
+  const settle = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    syncIndex(e);
     setTouching(false);
+  };
+
+  // react-native-web only emits onScroll: a scroll we did not start is a user drag.
+  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    if (programmatic.current) return;
+    syncIndex(e);
+    dragged.current = true;
+    setTouching(true);
+    if (idleTimer.current) clearTimeout(idleTimer.current);
+    idleTimer.current = setTimeout(() => setTouching(false), SCROLL_IDLE_MS);
   };
 
   return (
@@ -108,6 +154,8 @@ export function OfferCarousel({ offers }: { offers: OfferPublic[] | null }) {
           keyExtractor={(o) => String(o.id)}
           getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
           extraData={width}
+          scrollEventThrottle={16}
+          onScroll={onScroll}
           onScrollBeginDrag={() => {
             dragged.current = true;
             setTouching(true);
@@ -122,6 +170,9 @@ export function OfferCarousel({ offers }: { offers: OfferPublic[] | null }) {
                 accessibilityRole={linked ? "link" : "image"}
                 accessibilityLabel={item.title}
                 accessibilityState={{ disabled: !linked }}
+                onPressIn={() => {
+                  dragged.current = false;
+                }}
                 onPress={() => open(item.link_url)}
                 style={{ width, aspectRatio: ASPECT }}
               >
@@ -166,7 +217,7 @@ export function OfferCarousel({ offers }: { offers: OfferPublic[] | null }) {
 }
 
 const styles = StyleSheet.create({
-  wrap: { marginBottom: spacing.sm },
+  wrap: { marginBottom: spacing.sm, width: "100%", maxWidth: MAX_W, alignSelf: "center" },
   box: { width: "100%", aspectRatio: ASPECT, overflow: "hidden", borderRadius: radius.lg, backgroundColor: colors.surface },
   skeleton: { marginBottom: spacing.sm, backgroundColor: colors.border },
   caption: { position: "absolute", left: 0, right: 0, bottom: 0, padding: spacing.sm, backgroundColor: "rgba(15,23,42,0.45)" },

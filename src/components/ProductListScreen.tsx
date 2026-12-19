@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import { useEffect, useState, type ReactNode } from "react";
-import { FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from "react-native";
+import { FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { useApi } from "../api/ApiProvider";
 import type { Product } from "../api/types";
 import { useFetch } from "../hooks/useFetch";
@@ -29,6 +29,9 @@ interface Props {
 export function ProductListScreen({ category, featured, initialQ = "", header, heading }: Props) {
   const api = useApi();
   const router = useRouter();
+  const { width: winW } = useWindowDimensions();
+  const cols = winW < 600 ? 2 : winW < 900 ? 3 : 4;
+  const cell = { width: `${100 / cols}%` as const, padding: spacing.xs };
   const [text, setText] = useState(initialQ);
   const [q, setQ] = useState(initialQ.trim());
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
@@ -110,8 +113,8 @@ export function ProductListScreen({ category, featured, initialQ = "", header, h
     <ErrorRetry message={errorMessage(list.error)} onRetry={list.reload} />
   ) : list.items === null ? (
     <View style={styles.skeletons}>
-      {[0, 1, 2, 3].map((i) => (
-        <View key={i} style={styles.cell}>
+      {Array.from({ length: cols * 2 }, (_, i) => i).map((i) => (
+        <View key={i} style={cell}>
           <SkeletonCard />
         </View>
       ))}
@@ -124,7 +127,8 @@ export function ProductListScreen({ category, featured, initialQ = "", header, h
     <>
       <FlatList
         data={items}
-        numColumns={2}
+        key={cols}
+        numColumns={cols}
         initialNumToRender={20}
         keyExtractor={(p) => String(p.id)}
         keyboardShouldPersistTaps="handled"
@@ -142,7 +146,7 @@ export function ProductListScreen({ category, featured, initialQ = "", header, h
           />
         }
         renderItem={({ item }) => (
-          <View style={styles.cell}>
+          <View style={cell}>
             <ProductCard product={item} onPress={() => router.push({ pathname: "/product/[slug]", params: { slug: item.slug } })} />
           </View>
         )}
@@ -203,5 +207,4 @@ const styles = StyleSheet.create({
   clear: { minHeight: 44, justifyContent: "center", paddingHorizontal: spacing.sm },
   clearText: { fontSize: font.sm, color: colors.muted, textDecorationLine: "underline" },
   skeletons: { flexDirection: "row", flexWrap: "wrap" },
-  cell: { width: "50%", padding: spacing.xs },
 });

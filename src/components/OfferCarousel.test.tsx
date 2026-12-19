@@ -105,5 +105,58 @@ test("no autoplay with reduce motion", async () => {
   await render(<OfferCarousel offers={three} />);
   await act(async () => void jest.advanceTimersByTime(20000));
   expect(selected(1)).toBe(true);
-  spy.mockRestore();
+  spy.mockResolvedValue(false);
+});
+
+const scrollEvt = (x: number) => ({
+  nativeEvent: {
+    contentOffset: { x, y: 0 },
+    contentSize: { width: 2000, height: 100 },
+    layoutMeasurement: { width: 300, height: 100 },
+    velocity: { x: 0, y: 0 },
+  },
+});
+
+test("web scroll (onScroll only) syncs the dot, pauses autoplay, suppresses the tap", async () => {
+  await render(<OfferCarousel offers={[offer(1, "/shop"), offer(2), offer(3)]} />);
+  const list = screen.getByTestId("offer-list");
+  const width = require("react-native").Dimensions.get("window").width - 32;
+  await fireEvent(list, "scroll", scrollEvt(width * 2));
+  expect(selected(3)).toBe(true);
+  await act(async () => void jest.advanceTimersByTime(100)); // still scrolling: autoplay paused
+  await fireEvent.press(screen.getByLabelText("Offer 1"));
+  expect(mockPush).not.toHaveBeenCalled();
+  await act(async () => void jest.advanceTimersByTime(4000));
+  expect(selected(3)).toBe(true); // stayed (idle ended, timer started)
+  await act(async () => void jest.advanceTimersByTime(4000));
+  expect(selected(1)).toBe(true);
+});
+
+test("programmatic advance is not treated as a drag", async () => {
+  await render(<OfferCarousel offers={[offer(1, "/shop"), offer(2)]} />);
+  await act(async () => void jest.advanceTimersByTime(4000));
+  expect(selected(2)).toBe(true);
+  // the animated scroll echoes back an intermediate offset: ignored
+  await fireEvent(screen.getByTestId("offer-list"), "scroll", scrollEvt(0));
+  expect(selected(2)).toBe(true);
+  await fireEvent.press(screen.getByLabelText("Offer 1"));
+  expect(mockPush).toHaveBeenCalledWith("/shop");
+});
+
+test("unmount clears the idle timer started by a scroll", async () => {
+  const r = await render(<OfferCarousel offers={three} />);
+  const ids: unknown[] = [];
+  const realSet = global.setTimeout;
+  const setSpy = jest.spyOn(global, "setTimeout").mockImplementation(((fn: () => void, ms?: number) => {
+    const id = realSet(fn, ms);
+    if (ms === 150) ids.push(id);
+    return id;
+  }) as never);
+  await fireEvent(screen.getByTestId("offer-list"), "scroll", scrollEvt(1));
+  setSpy.mockRestore();
+  expect(ids).toHaveLength(1);
+  const clearSpy = jest.spyOn(global, "clearTimeout");
+  await r.unmount();
+  expect(clearSpy).toHaveBeenCalledWith(ids[0]);
+  clearSpy.mockRestore();
 });

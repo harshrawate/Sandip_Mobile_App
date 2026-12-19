@@ -33,7 +33,7 @@ const all = (n: number) => Array.from({ length: n }, (_, i) => product(i + 1));
 
 type PageFn = (params: QueryParams) => Promise<Paged<Product>> | Paged<Product>;
 
-function fake(page: PageFn, brands: string[] = ["Acme", "Zed"]) {
+function fake(page: PageFn, brands: string[] | ((p: QueryParams) => Promise<string[]> | string[]) = ["Acme", "Zed"]) {
   const pageCalls: QueryParams[] = [];
   const brandCalls: QueryParams[] = [];
   const client = {
@@ -44,7 +44,7 @@ function fake(page: PageFn, brands: string[] = ["Acme", "Zed"]) {
     get: async (path: string, params: QueryParams = {}) => {
       if (path === "/api/products/brands") {
         brandCalls.push(params);
-        return brands;
+        return typeof brands === "function" ? brands(params) : brands;
       }
       if (path === "/api/offers") return [];
       throw new Error(path);
@@ -193,4 +193,26 @@ test("tapping a product opens its page", async () => {
   await render(ui(client));
   await fireEvent.press(await screen.findByLabelText(/^Phone 1,/));
   expect(mockPush).toHaveBeenCalledWith({ pathname: "/product/[slug]", params: { slug: "p-1" } });
+});
+
+test("a late brands response for an old search is ignored", async () => {
+  let releaseOld!: () => void;
+  const gate = new Promise<void>((r) => (releaseOld = r));
+  const { client } = fake(paged(3), async (p) => {
+    if (!p.q) {
+      await gate;
+      return ["Stale Brand"];
+    }
+    return ["Fresh Brand"];
+  });
+  await render(ui(client));
+  await screen.findByText("Showing 3 of 3");
+  const input = screen.getByLabelText("Search products");
+  await fireEvent.changeText(input, "pho");
+  await fireEvent(input, "submitEditing");
+  await screen.findByText('Results for "pho"');
+  await act(async () => releaseOld());
+  await fireEvent.press(screen.getByLabelText("Filter and sort"));
+  expect(await screen.findByLabelText("Fresh Brand")).toBeTruthy();
+  expect(screen.queryByLabelText("Stale Brand")).toBeNull();
 });
