@@ -15,6 +15,14 @@ async function readStored(): Promise<string | null> {
   return SecureStore.getItemAsync(REFRESH_KEY);
 }
 
+// Storage writes run strictly in order, so a late delete can never remove a newly saved refresh token.
+let writeQueue: Promise<void> = Promise.resolve();
+function enqueueWrite(value: string | null): Promise<void> {
+  const next = writeQueue.then(() => writeStored(value));
+  writeQueue = next.catch(() => undefined);
+  return next;
+}
+
 async function writeStored(value: string | null): Promise<void> {
   if (Platform.OS === "web") {
     if (value) globalThis.localStorage?.setItem(REFRESH_KEY, value);
@@ -38,7 +46,7 @@ export async function getRefreshToken(): Promise<string | null> {
 }
 export async function setRefreshToken(t: string | null): Promise<void> {
   refreshCache = t;
-  await writeStored(t);
+  await enqueueWrite(t);
 }
 
 /** Keep both tokens (access in memory only, refresh in secure storage). */
@@ -64,12 +72,14 @@ export async function logoutOnce(): Promise<void> {
   accessToken = null;
   refreshCache = null;
   onLogout?.();
-  await writeStored(null).catch(() => undefined);
+  // Storage failure is ignored: memory is already cleared and a stale token is rejected by the server later.
+  await enqueueWrite(null).catch(() => undefined);
 }
 
 export function __resetTokensForTests(): void {
   accessToken = null;
   refreshCache = undefined;
+  writeQueue = Promise.resolve();
   onLogout = null;
   onTokens = null;
 }

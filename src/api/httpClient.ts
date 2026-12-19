@@ -37,38 +37,52 @@ function detailMessage(detail: unknown, fallback: string): string {
   return fallback;
 }
 
+type RefreshResult = { kind: "ok" } | { kind: "rejected" } | { kind: "transient"; error: ApiError };
+
+// These never trigger a refresh (a 401 there is a real answer, and refreshing would loop).
+const NO_REFRESH_PATHS = ["/api/auth/login", "/api/auth/refresh"];
+
 export class HttpClient implements ApiClient {
-  private refreshing: Promise<boolean> | null = null;
+  private refreshing: Promise<RefreshResult> | null = null;
 
   constructor(private readonly base: string) {
     this.base = base.replace(/\/+$/, "");
   }
 
-  private async doRefresh(): Promise<boolean> {
+  /** ok: new tokens saved. rejected: server refused the token (401/403) or none stored. transient: offline/429/5xx. */
+  private async doRefresh(): Promise<RefreshResult> {
     const rt = await getRefreshToken();
-    if (!rt) return false;
+    if (!rt) return { kind: "rejected" };
+    let res: Response;
     try {
-      const res = await fetch(`${this.base}/api/auth/refresh`, {
+      res = await fetch(`${this.base}/api/auth/refresh`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ refresh_token: rt }),
       });
-      if (!res.ok) return false;
+    } catch {
+      return { kind: "transient", error: new ApiError(0, NETWORK_MESSAGE) };
+    }
+    if (res.status === 401 || res.status === 403) return { kind: "rejected" };
+    if (!res.ok) {
+      return { kind: "transient", error: new ApiError(res.status, res.statusText || `Request failed (${res.status})`) };
+    }
+    try {
       const data = (await res.json()) as AuthTokens;
       await saveTokens(data);
       notifyTokens(data);
-      return true;
+      return { kind: "ok" };
     } catch {
-      return false;
+      return { kind: "transient", error: new ApiError(0, NETWORK_MESSAGE) };
     }
   }
 
-  /** One shared in-flight refresh for all parallel 401s; a failed refresh ends the session once. */
-  private refreshOnce(): Promise<boolean> {
+  /** One shared in-flight refresh for all parallel 401s; only a rejected token ends the session. */
+  private refreshOnce(): Promise<RefreshResult> {
     this.refreshing ??= this.doRefresh()
-      .then(async (ok) => {
-        if (!ok) await logoutOnce();
-        return ok;
+      .then(async (r) => {
+        if (r.kind === "rejected") await logoutOnce();
+        return r;
       })
       .finally(() => {
         this.refreshing = null;
@@ -95,9 +109,13 @@ export class HttpClient implements ApiClient {
 
   private async requestRaw(method: string, path: string, body?: unknown): Promise<Response> {
     let res = await this.send(method, path, body);
-    if (res.status === 401 && !path.startsWith("/api/auth/")) {
-      if (await this.refreshOnce()) res = await this.send(method, path, body);
-      if (res.status === 401) await logoutOnce();
+    if (res.status === 401 && !NO_REFRESH_PATHS.includes(path)) {
+      const r = await this.refreshOnce();
+      if (r.kind === "transient") throw r.error;
+      if (r.kind === "ok") {
+        res = await this.send(method, path, body);
+        if (res.status === 401) await logoutOnce();
+      }
     }
     if (!res.ok) {
       let msg = res.statusText || `Request failed (${res.status})`;
@@ -173,10 +191,12 @@ export class HttpClient implements ApiClient {
     return this.request<T>("POST", path, data);
   }
 
+  /** On web the returned uri is a blob: URL; the caller must `URL.revokeObjectURL` it when done. */
   async download(path: string): Promise<{ uri: string; filename: string }> {
     const res = await this.requestRaw("GET", path);
     const cd = res.headers.get("Content-Disposition") ?? "";
-    const filename = /filename="?([^";]+)"?/i.exec(cd)?.[1] ?? (path.split("/").pop() || "download");
+    const raw = /filename="?([^";]+)"?/i.exec(cd)?.[1] ?? (path.split("/").pop() || "download");
+    const filename = raw.replace(/[\\/]/g, "_");
     if (Platform.OS === "web") {
       return { uri: URL.createObjectURL(await res.blob()), filename };
     }
