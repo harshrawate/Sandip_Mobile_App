@@ -13,12 +13,14 @@ interface Props {
   accessibilityLabel?: string;
   /** Minimum height in dp (default 48). */
   height?: number;
+  /** Smaller horizontal padding for tight rows. */
+  compact?: boolean;
 }
 
 const BG: Record<Variant, string> = { primary: colors.green700, secondary: colors.bg, danger: colors.danger };
 const FG: Record<Variant, string> = { primary: colors.white, secondary: colors.green700, danger: colors.white };
 
-export function Button({ title, onPress, variant = "primary", busy = false, disabled = false, numberOfLines, accessibilityLabel, height }: Props) {
+export function Button({ title, onPress, variant = "primary", busy = false, disabled = false, numberOfLines, accessibilityLabel, height, compact }: Props) {
   const inactive = disabled || busy;
   return (
     <Pressable
@@ -32,6 +34,7 @@ export function Button({ title, onPress, variant = "primary", busy = false, disa
       style={({ pressed }) => [
         styles.base,
         height ? { minHeight: height } : null,
+        compact ? { paddingHorizontal: spacing.sm } : null,
         { backgroundColor: BG[variant], borderColor: variant === "secondary" ? colors.green700 : BG[variant] },
         (disabled || busy) && styles.dim,
         pressed && !inactive && styles.pressed,

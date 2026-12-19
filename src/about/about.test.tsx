@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import * as Linking from "expo-linking";
 import About from "../../app/(public)/about";
 import Contact from "../../app/(public)/contact";
@@ -109,4 +109,29 @@ test("contact: Book shop visit opens sheet; staff login navigates", async () => 
   expect(await screen.findByText("Confirm visit")).toBeTruthy();
   await fireEvent.press(screen.getByText("Staff login"));
   expect(mockPush).toHaveBeenCalledWith("/admin/login");
+});
+
+test("contact: booking without a product posts only name and phone", async () => {
+  const post = jest.fn(async () => ({ id: 1 }));
+  __resetShopProfileForTests();
+  const client = { get: async () => CONTACT, post } as unknown as ApiClient;
+  await render(
+    <ApiProvider client={client}>
+      <ShopProfileProvider>
+        <Contact />
+      </ShopProfileProvider>
+    </ApiProvider>,
+  );
+  await fireEvent.press(await screen.findByText("Book shop visit"));
+  await fireEvent.changeText(screen.getByLabelText("Your name"), "Asha");
+  await fireEvent.changeText(screen.getByLabelText("Mobile number"), "9876543210");
+  await fireEvent.press(screen.getByText("Confirm visit"));
+  await waitFor(() => expect(post).toHaveBeenCalledWith("/api/bookings", { name: "Asha", phone: "9876543210" }));
+});
+
+test("about: blank role renders no badge", async () => {
+  await render(ui(About, { ...OWNER, owner_role: "" }));
+  expect(await screen.findByText("Sandip Patil")).toBeTruthy();
+  expect(screen.queryByText("Owner")).toBeNull();
+  expect(screen.queryByText("Founder")).toBeNull();
 });

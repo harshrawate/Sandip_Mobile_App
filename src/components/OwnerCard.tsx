@@ -24,11 +24,12 @@ export function OwnerCard() {
   if (!name && !photo && !message) return null;
 
   // 4:5 photo: up to 320dp on phones, larger on wide screens.
-  const photoW = winW >= 700 ? 400 : Math.min(320, Math.max(160, winW - spacing.lg * 4));
+  const wide = winW >= 700;
+  const photoW = wide ? 280 : Math.min(320, Math.max(160, winW - spacing.lg * 4));
   const open = (url: string) => Linking.openURL(url).catch(() => undefined);
 
   return (
-    <View accessibilityLabel="Owner" testID="owner-card" style={styles.card}>
+    <View accessibilityLabel="Owner" testID="owner-card" style={[styles.card, wide && styles.cardWide]}>
       {photo ? (
         <Image
           source={{ uri: photo }}
@@ -47,17 +48,19 @@ export function OwnerCard() {
           <Text style={[styles.initials, { fontSize: photoW * 0.4 }]}>{initials(name) || "?"}</Text>
         </View>
       )}
-      <View style={styles.body}>
+      <View style={[styles.body, wide && styles.bodyWide]}>
         {name ? (
           <Text accessibilityRole="header" style={styles.name}>
             {name}
           </Text>
         ) : null}
-        <View style={styles.badge}>
-          <Text style={styles.badgeText}>{role}</Text>
-        </View>
+        {role ? (
+          <View style={styles.badge}>
+            <Text style={styles.badgeText}>{role}</Text>
+          </View>
+        ) : null}
         {message ? <Text style={styles.message}>{message}</Text> : null}
-        <View style={styles.actions}>
+        <View style={[styles.actions, wide && styles.actionsWide]}>
           {profile.hasPhone ? (
             <Button
               title="Call"
@@ -91,10 +94,12 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     backgroundColor: colors.green50,
   },
+  cardWide: { flexDirection: "row", alignItems: "center", gap: spacing.xl, padding: spacing.xl },
   photo: { borderRadius: radius.lg, backgroundColor: colors.surface },
   initialsBox: { alignItems: "center", justifyContent: "center", backgroundColor: colors.green700 },
   initials: { color: colors.white, fontWeight: "700" },
   body: { alignSelf: "stretch", gap: spacing.md },
+  bodyWide: { flex: 1, alignSelf: "auto", minWidth: 0 },
   name: { fontSize: font.hero, fontWeight: "700", color: colors.ink },
   badge: {
     alignSelf: "flex-start",
@@ -106,4 +111,5 @@ const styles = StyleSheet.create({
   badgeText: { color: colors.white, fontSize: font.sm, fontWeight: "600" },
   message: { fontSize: font.lg, lineHeight: 26, color: colors.ink },
   actions: { gap: spacing.sm, marginTop: spacing.sm },
+  actionsWide: { flexDirection: "row", flexWrap: "wrap" },
 });

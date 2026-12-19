@@ -32,7 +32,7 @@ export default function About() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg },
-  scroll: { padding: spacing.lg, paddingBottom: spacing.xxl },
+  scroll: { padding: spacing.lg, paddingBottom: 96 },
   col: { width: "100%", maxWidth: 720, alignSelf: "center" },
   h1: { fontSize: font.xxl, fontWeight: "700", color: colors.ink },
   tagline: { marginTop: spacing.xs, fontSize: font.md, color: colors.muted },
