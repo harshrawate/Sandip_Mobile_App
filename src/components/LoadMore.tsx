@@ -21,7 +21,7 @@ export function LoadMore({ shown, total, loading, error, onMore, onRetry }: Prop
           Could not load more. Your list is unchanged.
         </Text>
       ) : null}
-      {more ? (
+      {more || error ? (
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ disabled: loading, busy: loading }}

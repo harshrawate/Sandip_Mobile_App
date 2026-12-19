@@ -25,3 +25,15 @@ test("exposes error", async () => {
   await waitFor(() => expect(result.current.error).toBeTruthy());
   expect(result.current.loading).toBe(false);
 });
+
+test("data cleared on dep change, kept on reload", async () => {
+  let dep = "a";
+  const fn = () => (dep === "a" ? Promise.resolve("A") : new Promise<string>(() => undefined));
+  const { result, rerender } = await renderHook(() => useFetch(fn, [dep]));
+  await waitFor(() => expect(result.current.data).toBe("A"));
+  await act(async () => result.current.reload());
+  expect(result.current.data).toBe("A");
+  dep = "b";
+  await rerender({});
+  expect(result.current.data).toBeNull();
+});

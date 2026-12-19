@@ -23,20 +23,26 @@ export function InlineLoader({ label = "Loading" }: { label?: string }) {
   );
 }
 
-/** Opacity pulse; stays static when the OS asks to reduce motion. */
-function Pulse({ style }: { style: ViewStyle }) {
-  const opacity = useRef(new Animated.Value(1)).current;
+/** Tracks the OS reduce-motion setting; one query/subscription per consumer, shared by Pulse via props. */
+export function useReduceMotion(): boolean {
   const [reduce, setReduce] = useState(false);
-
   useEffect(() => {
     let alive = true;
     AccessibilityInfo.isReduceMotionEnabled?.()
       .then((v) => alive && setReduce(!!v))
       .catch(() => undefined);
+    const sub = AccessibilityInfo.addEventListener?.("reduceMotionChanged", (v) => setReduce(!!v));
     return () => {
       alive = false;
+      sub?.remove();
     };
   }, []);
+  return reduce;
+}
+
+/** Opacity pulse; stays static when `reduce` is set. */
+function Pulse({ style, reduce }: { style: ViewStyle; reduce: boolean }) {
+  const opacity = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
     if (reduce) {
@@ -53,31 +59,33 @@ function Pulse({ style }: { style: ViewStyle }) {
     return () => loop.stop();
   }, [reduce, opacity]);
 
-  return <Animated.View style={[styles.block, style, { opacity }]} />;
+  return <Animated.View testID="pulse" style={[styles.block, style, { opacity }]} />;
 }
 
 export function SkeletonCard() {
+  const reduce = useReduceMotion();
   return (
     <View testID="skeleton-card" style={styles.card} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <Pulse style={{ aspectRatio: 1, width: "100%", borderRadius: 0 }} />
+      <Pulse reduce={reduce} style={{ aspectRatio: 1, width: "100%", borderRadius: 0 }} />
       <View style={styles.cardBody}>
-        <Pulse style={{ height: 12, width: "50%" }} />
-        <Pulse style={{ height: 16, width: "100%" }} />
-        <Pulse style={{ height: 16, width: "33%" }} />
+        <Pulse reduce={reduce} style={{ height: 12, width: "50%" }} />
+        <Pulse reduce={reduce} style={{ height: 16, width: "100%" }} />
+        <Pulse reduce={reduce} style={{ height: 16, width: "33%" }} />
       </View>
     </View>
   );
 }
 
 export function SkeletonRows({ count = 4 }: { count?: number }) {
+  const reduce = useReduceMotion();
   return (
     <View accessibilityRole="progressbar" accessibilityLabel="Loading">
       {Array.from({ length: count }, (_, i) => (
         <View key={i} testID="skeleton-row" style={styles.row}>
-          <Pulse style={{ height: 48, width: 48 }} />
+          <Pulse reduce={reduce} style={{ height: 48, width: 48 }} />
           <View style={styles.rowText}>
-            <Pulse style={{ height: 16, width: "66%" }} />
-            <Pulse style={{ height: 12, width: "33%" }} />
+            <Pulse reduce={reduce} style={{ height: 16, width: "66%" }} />
+            <Pulse reduce={reduce} style={{ height: 12, width: "33%" }} />
           </View>
         </View>
       ))}

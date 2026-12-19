@@ -10,10 +10,18 @@ const PLACEHOLDER_BLURHASH = "L5H2EC=PM+yV0g-mq.wG9c010J}I";
 export function ProductCard({ product, onPress }: { product: Product; onPress: () => void }) {
   const uri = resolveMediaUrl(product.images[0]?.url);
   const pct = discountPercent(product.price, product.mrp);
+  const label = [
+    product.name,
+    formatINR(product.price),
+    pct > 0 && product.mrp ? `${pct}% off` : null,
+    product.is_available ? null : "out of stock",
+  ]
+    .filter(Boolean)
+    .join(", ");
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={product.name}
+      accessibilityLabel={label}
       onPress={onPress}
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
@@ -24,7 +32,7 @@ export function ProductCard({ product, onPress }: { product: Product; onPress: (
           contentFit="contain"
           transition={150}
           style={styles.image}
-          accessibilityLabel={product.name}
+          accessible={false}
         />
       ) : (
         <View style={[styles.image, styles.noPhoto]}>
@@ -61,7 +69,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg,
   },
   pressed: { opacity: 0.85 },
-  image: { width: "100%", aspectRatio: 1, backgroundColor: "#f8fafc" },
+  image: { width: "100%", aspectRatio: 1, backgroundColor: colors.surface },
   noPhoto: { alignItems: "center", justifyContent: "center" },
   noPhotoText: { fontSize: font.sm, color: colors.muted },
   body: { padding: spacing.md, gap: spacing.xs },

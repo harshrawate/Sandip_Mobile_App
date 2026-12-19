@@ -12,6 +12,7 @@ export function TextField({ label, error, style, ...rest }: Props) {
       <Text style={styles.label}>{label}</Text>
       <TextInput
         accessibilityLabel={label}
+        accessibilityHint={error ?? undefined}
         placeholderTextColor={colors.muted}
         {...rest}
         style={[styles.input, error ? styles.inputError : null, style]}

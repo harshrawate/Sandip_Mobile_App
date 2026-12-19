@@ -22,14 +22,20 @@ export function usePagedList<T extends { id: number | string }>(
   const gen = useRef(0);
   const length = useRef(0);
   const busyMore = useRef(false);
+  const initial = useRef(true);
+  const itemsRef = useRef<T[]>([]);
+  const totalRef = useRef(0);
   const fetchRef = useRef(fetchPage);
   fetchRef.current = fetchPage;
 
   useEffect(() => {
     const mine = ++gen.current;
     busyMore.current = false;
+    initial.current = true;
     setItems(null);
     setTotal(0);
+    totalRef.current = 0;
+    itemsRef.current = [];
     length.current = 0;
     setLoading(true);
     setLoadingMore(false);
@@ -39,12 +45,16 @@ export function usePagedList<T extends { id: number | string }>(
       ({ items: first, total: n }) => {
         if (mine !== gen.current) return;
         length.current = first.length;
+        totalRef.current = n;
+        itemsRef.current = first;
+        initial.current = false;
         setItems(first);
         setTotal(n);
         setLoading(false);
       },
       (e: unknown) => {
         if (mine !== gen.current) return;
+        initial.current = false;
         setError(e ?? new Error("Request failed"));
         setLoading(false);
       },
@@ -56,7 +66,7 @@ export function usePagedList<T extends { id: number | string }>(
   }, [...deps, tick]);
 
   const loadMore = useCallback(() => {
-    if (busyMore.current) return;
+    if (busyMore.current || initial.current || length.current >= totalRef.current) return;
     busyMore.current = true;
     const mine = gen.current;
     setLoadingMore(true);
@@ -64,12 +74,12 @@ export function usePagedList<T extends { id: number | string }>(
     fetchRef.current(length.current, PAGE_SIZE).then(
       ({ items: next, total: n }) => {
         if (mine !== gen.current) return;
-        setItems((cur) => {
-          const have = new Set((cur ?? []).map((x) => x.id));
-          const merged = [...(cur ?? []), ...next.filter((x) => !have.has(x.id))];
-          length.current = merged.length;
-          return merged;
-        });
+        const have = new Set(itemsRef.current.map((x) => x.id));
+        const merged = [...itemsRef.current, ...next.filter((x) => !have.has(x.id))];
+        itemsRef.current = merged;
+        length.current = merged.length;
+        totalRef.current = n;
+        setItems(merged);
         setTotal(n);
         busyMore.current = false;
         setLoadingMore(false);
@@ -85,12 +95,14 @@ export function usePagedList<T extends { id: number | string }>(
 
   /** Change loaded items locally (after create/edit/delete); `delta` keeps the total in step. */
   const update = useCallback((fn: (cur: T[]) => T[], delta = 0) => {
-    setItems((cur) => {
-      const next = fn(cur ?? []);
-      length.current = next.length;
-      return next;
-    });
-    if (delta) setTotal((n) => Math.max(0, n + delta));
+    const next = fn(itemsRef.current);
+    itemsRef.current = next;
+    length.current = next.length;
+    setItems(next);
+    if (delta) {
+      totalRef.current = Math.max(0, totalRef.current + delta);
+      setTotal(totalRef.current);
+    }
   }, []);
 
   const reload = useCallback(() => setTick((n) => n + 1), []);

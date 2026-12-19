@@ -1,5 +1,5 @@
-import { useEffect, type ReactNode } from "react";
-import { BackHandler, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, View } from "react-native";
+import { useEffect, useRef, type ReactNode } from "react";
+import { BackHandler, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, radius, spacing } from "../theme";
 
@@ -11,21 +11,29 @@ interface Props {
 
 export function BottomSheet({ visible, onClose, children }: Props) {
   const insets = useSafeAreaInsets();
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
 
+  // Registered only while visible, once per open (onClose changes do not re-register).
   useEffect(() => {
     if (!visible) return;
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-      onClose();
+      closeRef.current();
       return true;
     });
     return () => sub.remove();
-  }, [visible, onClose]);
+  }, [visible]);
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === "ios" ? "padding" : "height"}>
+      {/* "padding" works on both platforms with statusBarTranslucent; "height" shrinks the backdrop on Android. */}
+      <KeyboardAvoidingView style={styles.fill} behavior="padding">
         <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" accessibilityRole="button" testID="sheet-backdrop" />
-        <View style={[styles.sheet, { paddingBottom: spacing.lg + insets.bottom }]}>{children}</View>
+        <View style={[styles.sheet, { paddingBottom: spacing.lg + insets.bottom }]}>
+          <ScrollView keyboardShouldPersistTaps="handled" bounces={false}>
+            {children}
+          </ScrollView>
+        </View>
       </KeyboardAvoidingView>
     </Modal>
   );
@@ -33,7 +41,7 @@ export function BottomSheet({ visible, onClose, children }: Props) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1, justifyContent: "flex-end" },
-  backdrop: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(15,23,42,0.45)" },
+  backdrop: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: colors.overlay },
   sheet: {
     backgroundColor: colors.bg,
     borderTopLeftRadius: radius.lg,

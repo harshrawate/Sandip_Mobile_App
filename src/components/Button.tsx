@@ -12,7 +12,7 @@ interface Props {
 }
 
 const BG: Record<Variant, string> = { primary: colors.green700, secondary: colors.bg, danger: colors.danger };
-const FG: Record<Variant, string> = { primary: "#ffffff", secondary: colors.green700, danger: "#ffffff" };
+const FG: Record<Variant, string> = { primary: colors.white, secondary: colors.green700, danger: colors.white };
 
 export function Button({ title, onPress, variant = "primary", busy = false, disabled = false }: Props) {
   const inactive = disabled || busy;

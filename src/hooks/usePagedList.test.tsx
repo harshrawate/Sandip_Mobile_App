@@ -60,3 +60,41 @@ test("update edits items and total", async () => {
   expect(result.current.items).toEqual([{ id: 2 }]);
   expect(result.current.total).toBe(1);
 });
+
+test("second loadMore while busy does not double-fetch; stops at total", async () => {
+  const d = deferred<Paged<Row>>();
+  const fetchPage = jest.fn((offset: number): Promise<Paged<Row>> =>
+    offset === 0 ? Promise.resolve({ items: rows(1, 2), total: 4 }) : d.promise);
+  const { result } = await renderHook(() => usePagedList<Row>(fetchPage, []));
+  await waitFor(() => expect(result.current.items?.length).toBe(2));
+  await act(async () => { result.current.loadMore(); result.current.loadMore(); });
+  expect(fetchPage).toHaveBeenCalledTimes(2);
+  await act(async () => d.resolve({ items: rows(3, 4), total: 4 }));
+  await waitFor(() => expect(result.current.items?.length).toBe(4));
+  await act(async () => result.current.loadMore());
+  expect(fetchPage).toHaveBeenCalledTimes(2);
+});
+
+test("loadMore ignored while initial load in flight", async () => {
+  const d = deferred<Paged<Row>>();
+  const fetchPage = jest.fn(() => d.promise);
+  const { result } = await renderHook(() => usePagedList<Row>(fetchPage, []));
+  await act(async () => result.current.loadMore());
+  expect(fetchPage).toHaveBeenCalledTimes(1);
+});
+
+test("unmount then resolve is safe", async () => {
+  const d = deferred<Paged<Row>>();
+  const { unmount } = await renderHook(() => usePagedList<Row>(() => d.promise, []));
+  await unmount();
+  await act(async () => d.resolve({ items: rows(1, 1), total: 1 }));
+});
+
+test("reload refetches page 1", async () => {
+  const fetchPage = jest.fn(async (): Promise<Paged<Row>> => ({ items: rows(1, 2), total: 2 }));
+  const { result } = await renderHook(() => usePagedList<Row>(fetchPage, []));
+  await waitFor(() => expect(result.current.items?.length).toBe(2));
+  await act(async () => result.current.reload());
+  await waitFor(() => expect(fetchPage).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(result.current.items?.length).toBe(2));
+});

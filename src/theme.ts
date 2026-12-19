@@ -6,6 +6,9 @@ export const colors = {
   muted: '#64748b',
   border: '#e2e8f0',
   bg: '#ffffff',
+  white: '#ffffff',
+  surface: '#f8fafc',
+  overlay: 'rgba(15,23,42,0.45)',
   danger: '#dc2626',
 } as const;
 
