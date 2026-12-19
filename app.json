@@ -20,7 +20,15 @@
       ],
       "expo-secure-store",
       "expo-asset",
-      "expo-image"
+      "expo-image",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Sandip Mobile to choose product and offer photos from your library.",
+          "cameraPermission": "Allow Sandip Mobile to take product and offer photos.",
+          "microphonePermission": false
+        }
+      ]
     ],
     "ios": {
       "supportsTablet": true

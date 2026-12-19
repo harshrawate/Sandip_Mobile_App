@@ -1,6 +1,7 @@
 import type { DashboardStats } from "../../api/types";
 import { istBounds } from "../clock";
 import { STAFF, type Router } from "../router";
+import { newestFirst } from "../sort";
 
 /** Decimal string to integer hundredths, so sums never pick up float error. */
 const cents = (v: string | number): number => Math.round(Number(v) * 100);
@@ -13,7 +14,7 @@ export function registerDashboardRoutes(r: Router): void {
     "/api/admin/dashboard",
     ({ db }): DashboardStats => {
       const { dayStartMs, month } = istBounds(Date.now());
-      const latest = [...db.bookings].sort((a, b) => (a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : b.id - a.id)).slice(0, 5);
+      const latest = [...db.bookings].sort(newestFirst).slice(0, 5);
       return {
         new_bookings_today: db.bookings.filter((b) => Date.parse(b.created_at) >= dayStartMs).length,
         bookings_waiting: db.bookings.filter((b) => b.status === "new").length,

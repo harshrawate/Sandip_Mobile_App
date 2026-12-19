@@ -1,6 +1,7 @@
 import type { Booking, BookingStatus } from "../../api/types";
 import { ApiError } from "../../lib/errors";
 import { STAFF, type Router } from "../router";
+import { newestFirst } from "../sort";
 import { QueryReader, bodyObject, fieldError, unprocessable, wrongType } from "../validation";
 
 const STATUSES = ["new", "contacted", "visited", "closed"] as const;
@@ -18,7 +19,7 @@ export function registerBookingRoutes(r: Router): void {
       rd.done();
       const rows = ctx.db.bookings
         .filter((b) => status === undefined || b.status === status)
-        .sort((a, b) => (a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : b.id - a.id));
+        .sort(newestFirst);
       ctx.setTotal(rows.length);
       return rows.slice(offset, offset + limit);
     },

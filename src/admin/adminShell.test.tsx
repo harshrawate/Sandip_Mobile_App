@@ -8,7 +8,6 @@ import AdminLogin from "../../app/admin/login";
 import AdminIndex from "../../app/admin/index";
 import Employees from "../../app/admin/employees";
 import ShopProfile from "../../app/admin/shop-profile";
-import Products from "../../app/admin/products/index";
 import More from "../../app/admin/more";
 import { ApiProvider } from "../api/ApiProvider";
 import { AuthProvider } from "../auth/AuthContext";
@@ -97,7 +96,7 @@ const files = {
   "admin/index": AdminIndex,
   "admin/employees": Employees,
   "admin/shop-profile": ShopProfile,
-  "admin/products/index": Products,
+  "admin/products/index": () => <Text>Coming soon</Text>,
   "admin/more": More,
   "admin/bookings": () => <Text>Bookings page</Text>,
   "admin/customers/index": () => <Text>Customers page</Text>,

@@ -2,6 +2,7 @@ import type { BookingPublic, OfferPublic, Product } from "../../api/types";
 import { ApiError } from "../../lib/errors";
 import { normalizePhone, todayIST } from "../../lib/format";
 import { nextId } from "../db";
+import { newestFirst } from "../sort";
 import type { Router, RouteCtx } from "../router";
 import { QueryReader, bodyObject, fieldError, missing, unprocessable, wrongType } from "../validation";
 
@@ -51,7 +52,7 @@ export function registerPublicRoutes(r: Router): void {
     const byId = (a: Product, b: Product) => a.id - b.id;
     if (sort === "price_asc") rows.sort((a, b) => Number(a.price) - Number(b.price) || byId(a, b));
     else if (sort === "price_desc") rows.sort((a, b) => Number(b.price) - Number(a.price) || byId(a, b));
-    else rows.sort((a, b) => (a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : b.id - a.id));
+    else rows.sort(newestFirst);
     ctx.setTotal(rows.length);
     return rows.slice(offset, offset + limit);
   });
