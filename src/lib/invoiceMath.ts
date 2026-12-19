@@ -1,9 +1,7 @@
 // Exact invoice math in integer paise (BigInt). Mirrors backend/app/invoice_math.py compute().
-import { isMoney } from "./validators";
+import { isMoney, MONEY } from "./validators";
 
 export { isMoney };
-
-const MONEY = /^\d+(\.\d{1,2})?$/;
 
 /** "12.5" -> 1250n. Returns null when not a valid amount with at most 2 decimals. */
 export function toPaise(v: string): bigint | null {

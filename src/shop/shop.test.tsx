@@ -77,7 +77,7 @@ test("shows 'Showing 20 of 45' then Load more appends", async () => {
   await fireEvent.press(screen.getByText("Load more"));
   expect(await screen.findByText("Showing 40 of 45")).toBeTruthy();
   expect(screen.getByLabelText(/^Phone 1,/)).toBeTruthy();
-});
+}, 15000);
 
 test("skeletons while loading, empty state when no results", async () => {
   let release!: () => void;

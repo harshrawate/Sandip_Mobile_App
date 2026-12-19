@@ -326,6 +326,9 @@ describe("invoice detail", () => {
     expect(api.db.customers.find((c) => c.id === 2)!.dues).toBe("0.00");
     expect(changed).toHaveBeenCalled();
     expect(screen.queryByText("Cancel invoice")).toBeNull();
+    expect(screen.queryByText("Balance due")).toBeNull();
+    expect(screen.getByText(/dues it added were reversed/)).toBeTruthy();
+    expect(screen.queryByText(/was added to the customer's dues/)).toBeNull();
   });
 
   it("shares the PDF through the share sheet", async () => {

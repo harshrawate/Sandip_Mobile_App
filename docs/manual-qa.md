@@ -12,7 +12,7 @@ Run on a real phone. Test at least a small phone (about 360 x 640 dp) and a larg
 - [ ] Slow or no network: error with Retry, no blank screen.
 
 ## Public app
-- [ ] Home: offers carousel swipes and auto-moves; tapping an offer opens its link; product sections load.
+- [ ] Home: offers carousel swipes and auto-moves; tapping an offer opens its link (the demo offers open the Mobiles and Accessories category pages, not "Unmatched Route"); product sections load.
 - [ ] Shop: product grid, search, filter sheet (opens, closes with back), sort, Load more.
 - [ ] Category page opens from Home/Shop and back works.
 - [ ] Product: photo gallery swipes, details, price. Book shop visit sheet: validation for name and phone, success message.
@@ -29,7 +29,7 @@ Run on a real phone. Test at least a small phone (about 360 x 640 dp) and a larg
 Bottom tabs: Dashboard, Bookings, Customers, Invoices, More.
 - [ ] Dashboard: figures show; they update after creating an invoice or stock-in.
 - [ ] Bookings: list, filter by status, change status, pull to refresh.
-- [ ] Customers: list, search, add, open one, edit, record payment (cannot exceed dues), delete.
+- [ ] Customers: list, search, add, open one, edit, record payment (paying more than the dues records only the dues and shows "Dues cleared"), delete.
 - [ ] Invoices: list, create (pick customer, add items with the product picker, discount, payment), open detail, cancel (admin only).
 - [ ] Invoice PDF: tap share/download. Share sheet opens and the PDF opens in a viewer (cannot be tested in a browser).
 - [ ] More: links to Products, Offers, Stock, Employees (admin only), Shop profile (admin only), Logout.

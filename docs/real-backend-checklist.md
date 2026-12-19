@@ -33,7 +33,7 @@ Before you start: the Demo chip is gone, and you have a real admin login and a r
 - [ ] Create an offer with an image, check it on Home, then delete it.
 
 ## 6. Customers, dues, stock
-- [ ] Add a customer. Record a payment. Paying more than the dues is blocked by the app.
+- [ ] Add a customer. Record a payment. Paying more than the dues records only the dues amount and shows "Dues cleared".
 - [ ] Add a stock-in entry and check the stock report.
 
 ## 7. Invoices

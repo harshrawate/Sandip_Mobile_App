@@ -14,10 +14,9 @@ import { TextField } from "../../../src/components/TextField";
 import { useFetch } from "../../../src/hooks/useFetch";
 import { errorMessage } from "../../../src/lib/errors";
 import { classifyLink } from "../../../src/lib/links";
+import { isIsoDate } from "../../../src/lib/validators";
 import { colors, font, spacing } from "../../../src/theme";
 
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const realDate = (v: string): boolean => DATE.test(v) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v;
 
 export default function OfferScreen() {
   const api = useApi();
@@ -61,8 +60,8 @@ function OfferForm({ existingId, initial }: { existingId: number | null; initial
     if (link.trim() && classifyLink(link) === null) e.link = "Link must start with / (a page in the app) or http:// or https://, with no spaces.";
     const s = startsOn.trim();
     const en = endsOn.trim();
-    if (s && !realDate(s)) e.starts = "Use the date format YYYY-MM-DD, like 2026-12-31.";
-    if (en && !realDate(en)) e.ends = "Use the date format YYYY-MM-DD, like 2026-12-31.";
+    if (s && !isIsoDate(s)) e.starts = "Use the date format YYYY-MM-DD, like 2026-12-31.";
+    if (en && !isIsoDate(en)) e.ends = "Use the date format YYYY-MM-DD, like 2026-12-31.";
     if (!e.starts && !e.ends && s && en && en < s) e.ends = "Ends on must not be before Starts on.";
     if (existingId === null && !picked) e.image = "Choose an image for the offer.";
     return e;
@@ -127,7 +126,7 @@ function OfferForm({ existingId, initial }: { existingId: number | null; initial
         </Text>
       ) : null}
       <View style={{ height: spacing.lg }} />
-      <TextField label="Link (optional)" value={link} onChangeText={(v) => (detailsSaved.current = false, setLink(v))} error={errors.link} autoCapitalize="none" autoCorrect={false} keyboardType="url" placeholder="/c/mobiles or https://..." />
+      <TextField label="Link (optional)" value={link} onChangeText={(v) => (detailsSaved.current = false, setLink(v))} error={errors.link} autoCapitalize="none" autoCorrect={false} keyboardType="url" placeholder="/category/mobiles or https://..." />
       <Text style={styles.hint}>Dates are in India time (IST). Leave blank for no limit.</Text>
       <TextField label="Starts on (optional)" value={startsOn} onChangeText={(v) => (detailsSaved.current = false, setStartsOn(v))} error={errors.starts} placeholder="YYYY-MM-DD" autoCapitalize="none" />
       <TextField label="Ends on (optional)" value={endsOn} onChangeText={(v) => (detailsSaved.current = false, setEndsOn(v))} error={errors.ends} placeholder="YYYY-MM-DD" autoCapitalize="none" />

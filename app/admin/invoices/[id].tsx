@@ -17,6 +17,7 @@ import { ScreenContainer } from "../../../src/components/ScreenContainer";
 import { useFetch } from "../../../src/hooks/useFetch";
 import { ApiError, errorMessage } from "../../../src/lib/errors";
 import { formatINR } from "../../../src/lib/format";
+import { phoneLinks } from "../../../src/lib/links";
 import { colors, font, spacing } from "../../../src/theme";
 import { ShopProfileProvider, useShopProfile } from "../../../src/shop/ShopProfileContext";
 
@@ -149,8 +150,14 @@ function InvoiceView({ initial }: { initial: Invoice }) {
           {Number(inv.discount) > 0 ? <Sum label="Discount (after tax)" value={`-${m(inv.discount)}`} /> : null}
           <Sum label="Total" value={m(inv.total)} big />
           <Sum label="Paid" value={m(inv.amount_paid)} />
-          <Sum label="Balance due" value={m(balance)} bold />
-          {Number(inv.dues_added) > 0 ? <Text style={styles.sub}>{`${m(inv.dues_added)} was added to the customer's dues.`}</Text> : null}
+          {cancelled ? (
+            <Text style={styles.sub}>This invoice is cancelled. Any dues it added were reversed.</Text>
+          ) : (
+            <>
+              <Sum label="Balance due" value={m(balance)} bold />
+              {Number(inv.dues_added) > 0 ? <Text style={styles.sub}>{`${m(inv.dues_added)} was added to the customer's dues.`}</Text> : null}
+            </>
+          )}
         </View>
       </Card>
 
@@ -167,7 +174,7 @@ function InvoiceView({ initial }: { initial: Invoice }) {
         <Button
           title="Send on WhatsApp"
           variant="secondary"
-          onPress={() => Linking.openURL(`https://wa.me/91${inv.customer_phone}?text=${encodeURIComponent(message)}`).catch(() => setError("Could not open WhatsApp."))}
+          onPress={() => Linking.openURL(`${phoneLinks(inv.customer_phone).whatsapp}?text=${encodeURIComponent(message)}`).catch(() => setError("Could not open WhatsApp."))}
         />
         {isAdmin && !cancelled && !confirming ? <Button title="Cancel invoice" variant="danger" onPress={() => setConfirming(true)} /> : null}
       </View>

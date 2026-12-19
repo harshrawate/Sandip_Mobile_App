@@ -77,6 +77,12 @@ test("internal link uses the router, http(s) uses Linking", async () => {
   expect(Linking.openURL).toHaveBeenCalledWith("https://example.com/x");
 });
 
+test("website offer links are mapped to app routes", async () => {
+  await render(<OfferCarousel offers={[offer(1, "/c/mobiles"), offer(2)]} />);
+  await fireEvent.press(screen.getByLabelText("Offer 1"));
+  expect(mockPush).toHaveBeenCalledWith("/category/mobiles");
+});
+
 test.each(["javascript:alert(1)", "data:text/html,x", "//evil.com", "ftp://x.com", "/a\\b", "intent://x"])(
   "ignores unsafe link %s",
   async (link) => {

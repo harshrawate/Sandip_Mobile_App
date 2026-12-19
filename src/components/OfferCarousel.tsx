@@ -15,7 +15,7 @@ import {
 } from "react-native";
 import { resolveMediaUrl } from "../api/client";
 import type { OfferPublic } from "../api/types";
-import { classifyLink } from "../lib/links";
+import { classifyLink, toAppRoute } from "../lib/links";
 import { colors, font, radius, spacing } from "../theme";
 import { useReduceMotion } from "./Loader";
 
@@ -103,9 +103,10 @@ export function OfferCarousel({ offers }: { offers: OfferPublic[] | null }) {
     if (dragged.current) return; // the tap that ends a swipe must not open the link
     const kind = classifyLink(link);
     if (!link || !kind) return;
-    const target = link.trim();
-    if (kind === "internal") router.push(target as Href);
-    else Linking.openURL(target).catch(() => undefined);
+    if (kind === "internal") {
+      const route = toAppRoute(link);
+      if (route) router.push(route as Href);
+    } else Linking.openURL(link.trim()).catch(() => undefined);
   };
 
   const syncIndex = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
