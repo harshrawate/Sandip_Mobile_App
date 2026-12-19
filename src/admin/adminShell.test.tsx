@@ -101,6 +101,8 @@ const files = {
   "admin/bookings": () => <Text>Bookings page</Text>,
   "admin/customers/index": () => <Text>Customers page</Text>,
   "admin/invoices/index": () => <Text>Invoices page</Text>,
+  "admin/invoices/new": () => <Text>New invoice page</Text>,
+  "admin/invoices/[id]": () => <Text>Invoice page</Text>,
   "admin/offers/index": () => <Text>Offers page</Text>,
   "admin/stock/index": () => <Text>Stock page</Text>,
 };

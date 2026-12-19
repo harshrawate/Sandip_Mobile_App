@@ -3,6 +3,9 @@ import * as ImagePicker from "expo-image-picker";
 import { renderRouter } from "expo-router/testing-library";
 import { Text } from "react-native";
 import AdminLayout from "../../app/admin/_layout";
+import InvoiceDetail from "../../app/admin/invoices/[id]";
+import Invoices from "../../app/admin/invoices/index";
+import NewInvoice from "../../app/admin/invoices/new";
 import Dashboard from "../../app/admin/index";
 import CustomerForm from "../../app/admin/customers/[id]";
 import Customers from "../../app/admin/customers/index";
@@ -56,7 +59,9 @@ const files = {
   "admin/bookings": stub("bookings"),
   "admin/customers/index": Customers,
   "admin/customers/[id]": CustomerForm,
-  "admin/invoices/index": stub("invoices"),
+  "admin/invoices/index": Invoices,
+  "admin/invoices/new": NewInvoice,
+  "admin/invoices/[id]": InvoiceDetail,
   "admin/stock/index": Stock,
   "admin/stock/[id]": StockForm,
   "admin/employees": stub("employees"),
@@ -217,5 +222,49 @@ describe("admin forms with the real router", () => {
     await waitFor(() => expect(db.stock.some((e) => e.item_name === "Dash Item")).toBe(true), T);
     await act(async () => router.push("/admin"));
     expect(await screen.findByLabelText("Stock-in this month: ₹9,995", undefined, T)).toBeTruthy();
+  });
+
+  it("two invoice creates in a row make two invoices; the second starts empty; back lands on the list", async () => {
+    await renderRouter(files, { initialUrl: "/admin/invoices" });
+    const before = db.invoices.length;
+    for (const [desc, n] of [["Item A", 5], ["Item B", 6]] as const) {
+      await fireEvent.press(await screen.findByText("New invoice", undefined, T));
+      const d = await field("Description 1");
+      expect(d.props.value).toBe(""); // fresh form, not the previous invoice
+      expect(screen.getByLabelText("Search customers").props.value).toBe("");
+      await fireEvent.changeText(screen.getByLabelText("Search customers"), "Ravi");
+      await fireEvent.press(await screen.findByLabelText("Choose Ravi Kumar", undefined, T));
+      await fireEvent.changeText(d, desc);
+      await fireEvent.changeText(screen.getByLabelText("Price (excl. GST) 1"), "100");
+      await fireEvent.press(screen.getByText("Create invoice"));
+      await waitFor(() => expect(screen).toHavePathname(`/admin/invoices/${n}`), T);
+      expect(await screen.findByText(desc, undefined, T)).toBeTruthy();
+      await fireEvent.press(screen.getByLabelText("Go back"));
+      await waitFor(() => expect(screen).toHavePathname("/admin/invoices"), T);
+    }
+    expect(db.invoices).toHaveLength(before + 2);
+    expect(await screen.findByLabelText("Open INV-0006", undefined, T)).toBeTruthy(); // list reloaded
+  });
+
+  it("dashboard invoices this month follows a created and a cancelled invoice", async () => {
+    await saveTokens(await (getApi() as MockClient).post<AuthTokens>("/api/auth/login", DEMO_ADMIN));
+    const { router } = require("expo-router");
+    await renderRouter(files, { initialUrl: "/admin" });
+    expect(await screen.findByLabelText("Invoices this month: ₹20,298", undefined, T)).toBeTruthy(); // 18999 + 1299
+    await act(async () => router.push("/admin/invoices/new"));
+    await fireEvent.changeText(await screen.findByLabelText("Search customers", undefined, T), "Ravi");
+    await fireEvent.press(await screen.findByLabelText("Choose Ravi Kumar", undefined, T));
+    await fireEvent.changeText(screen.getByLabelText("Description 1"), "Dash Item");
+    await fireEvent.changeText(screen.getByLabelText("Price (excl. GST) 1"), "1000");
+    await fireEvent.press(screen.getByText("Create invoice"));
+    await waitFor(() => expect(screen).toHavePathname("/admin/invoices/5"), T);
+    await act(async () => router.push("/admin"));
+    expect(await screen.findByLabelText("Invoices this month: ₹21,298", undefined, T)).toBeTruthy();
+    await act(async () => router.push("/admin/invoices/5"));
+    await fireEvent.press(await screen.findByText("Cancel invoice", undefined, T));
+    await fireEvent.press(screen.getByText("Yes, cancel invoice"));
+    await screen.findByText("Invoice cancelled.", undefined, T);
+    await act(async () => router.push("/admin"));
+    expect(await screen.findByLabelText("Invoices this month: ₹20,298", undefined, T)).toBeTruthy();
   });
 });

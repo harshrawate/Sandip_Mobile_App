@@ -1,4 +1,4 @@
-import type { Booking, BookingStatus, Product, StockEntry, InvoiceSummary } from "../api/types";
+import type { Booking, BookingStatus, Product, StockEntry, Invoice } from "../api/types";
 import { istBounds, lastMonthEnd } from "./clock";
 import { emptyDb, type Db } from "./db";
 import { demoUrl } from "./images";
@@ -190,12 +190,13 @@ function seedAdminData(db: Db): void {
   );
   db.seq.stock = 3;
 
-  const invoice = (id: number, customerId: number, date: string, total: string, status: InvoiceSummary["status"]): InvoiceSummary => {
+  const invoice = (id: number, customerId: number, date: string, total: string, status: Invoice["status"]): Invoice => {
     const c = db.customers.find((x) => x.id === customerId)!;
     return {
-      id, number: `INV-${String(id).padStart(4, "0")}`, customer_id: c.id, customer_name: c.name, customer_phone: c.phone, date,
+      id, number: `INV-${String(id).padStart(4, "0")}`, customer_id: c.id, customer_name: c.name, customer_phone: c.phone, customer_address: c.address, date,
       subtotal: total, discount: "0.00", tax_total: "0.00", total, amount_paid: total, add_remainder_to_dues: false, dues_added: "0.00",
       status, created_by: 1, created_at: stamp, cancelled_at: status === "cancelled" ? stamp : null,
+      items: [{ id, description: "Mobile accessories", quantity: 1, unit_price: total, tax_rate: "0.00", line_subtotal: total, line_tax: "0.00", position: 0 }],
     };
   };
   db.invoices.push(
@@ -205,4 +206,5 @@ function seedAdminData(db: Db): void {
     invoice(4, 1, lastMonthEnd(now), "5000.00", "active"), // last month: not counted
   );
   db.seq.invoices = 4;
+  db.seq.invoice_items = 4;
 }

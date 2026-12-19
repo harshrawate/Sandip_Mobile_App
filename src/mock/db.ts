@@ -1,4 +1,4 @@
-import type { Booking, Category, Customer, InvoiceSummary, Offer, Product, ShopProfile, StockEntry, User } from "../api/types";
+import type { Booking, Category, Customer, Invoice, Offer, Product, ShopProfile, StockEntry, User } from "../api/types";
 
 /** Stored user; `password` is plain text because this is fake demo data. */
 export interface DbUser extends User {
@@ -15,7 +15,9 @@ export interface Db {
   bookings: Booking[];
   customers: Customer[];
   stock: StockEntry[];
-  invoices: InvoiceSummary[];
+  invoices: Invoice[];
+  /** Shop GSTIN (a server setting on the real backend); "" means invoices are titled INVOICE, not TAX INVOICE. */
+  shopGstin: string;
   /** Last id handed out per table. */
   seq: Record<string, number>;
 }
@@ -34,6 +36,7 @@ export function emptyDb(): Db {
     customers: [],
     stock: [],
     invoices: [],
+    shopGstin: "",
     seq: {},
   };
 }

@@ -5,6 +5,7 @@ import { registerAuthRoutes } from "./auth";
 import { registerBookingRoutes } from "./bookings";
 import { registerCustomerRoutes } from "./customers";
 import { registerDashboardRoutes } from "./dashboard";
+import { registerInvoiceRoutes } from "./invoices";
 import { registerOfferRoutes } from "./offers";
 import { registerProductRoutes } from "./products";
 import { registerPublicRoutes } from "./public";
@@ -24,4 +25,5 @@ export function registerAllRoutes(r: Router, ttl: () => TokenTtl): void {
   registerOfferRoutes(r);
   registerCustomerRoutes(r);
   registerStockRoutes(r);
+  registerInvoiceRoutes(r);
 }
