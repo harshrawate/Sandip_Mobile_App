@@ -1,8 +1,9 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import * as ImagePicker from "expo-image-picker";
 import { renderRouter } from "expo-router/testing-library";
 import { Text } from "react-native";
 import AdminLayout from "../../app/admin/_layout";
+import Dashboard from "../../app/admin/index";
 import CustomerForm from "../../app/admin/customers/[id]";
 import Customers from "../../app/admin/customers/index";
 import OfferForm from "../../app/admin/offers/[id]";
@@ -48,7 +49,7 @@ const files = {
   "(public)/index": stub("Public home"),
   "admin/_layout": AdminLayout,
   "admin/login": stub("login"),
-  "admin/index": stub("Dashboard page"),
+  "admin/index": Dashboard,
   "admin/more": stub("more"),
   "admin/bookings": stub("bookings"),
   "admin/customers/index": Customers,
@@ -156,5 +157,18 @@ describe("admin forms with the real router", () => {
     await fireEvent.press(await screen.findByLabelText("Edit Asha Patil", undefined, T));
     expect(await screen.findByDisplayValue("Asha Patil", undefined, T)).toBeTruthy();
     expect(screen.queryByDisplayValue("Unsaved junk")).toBeNull();
+  });
+
+  it("dashboard total dues follows a payment made on the customer screen", async () => {
+    const { router } = require("expo-router");
+    await renderRouter(files, { initialUrl: "/admin" });
+    expect(await screen.findByLabelText("Total dues: ₹4,251", undefined, T)).toBeTruthy(); // 1500 + 2750.50
+    await act(async () => router.push("/admin/customers/1"));
+    await screen.findByDisplayValue("1500.00", undefined, T);
+    await fireEvent.changeText(screen.getByLabelText("Amount received"), "1000");
+    await fireEvent.press(screen.getByText("Record payment"));
+    await screen.findByText(/Dues now/, undefined, T);
+    await act(async () => router.push("/admin"));
+    expect(await screen.findByLabelText("Total dues: ₹3,251", undefined, T)).toBeTruthy();
   });
 });

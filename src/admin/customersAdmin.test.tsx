@@ -155,4 +155,17 @@ describe("customer form", () => {
     expect(await screen.findByText(/Enter the amount received/)).toBeTruthy();
     expect(api.db.customers[0].dues).toBe("1500.00");
   });
+
+  it("a payment refused because dues changed elsewhere refreshes the figure", async () => {
+    mockId = "1";
+    const api = await setup(CustomerForm);
+    await screen.findByDisplayValue("1500.00");
+    api.db.customers[0].dues = "200.00";
+    await fireEvent.changeText(screen.getByLabelText("Amount received"), "1500");
+    await fireEvent.press(screen.getByText("Record payment"));
+    expect(await screen.findByText("Current dues: ₹200.00")).toBeTruthy();
+    await fireEvent.press(screen.getByText("Record payment"));
+    expect(await screen.findByText(/Dues cleared/)).toBeTruthy();
+    expect(api.db.customers[0].dues).toBe("0.00");
+  });
 });

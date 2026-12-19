@@ -13,6 +13,7 @@ import { LoadMore } from "../../src/components/LoadMore";
 import { SkeletonRows } from "../../src/components/Loader";
 import { usePagedList } from "../../src/hooks/usePagedList";
 import { errorMessage } from "../../src/lib/errors";
+import { notifyCatalogChanged } from "../../src/admin/catalogUi";
 import { phoneLinks } from "../../src/lib/links";
 import { colors, font, radius, spacing } from "../../src/theme";
 
@@ -99,6 +100,7 @@ export default function Bookings() {
   async function changeStatus(id: number, status: BookingStatus) {
     const updated = await api.patch<Booking>(`/api/admin/bookings/${id}`, { status });
     list.update((cur) => cur.map((x) => (x.id === id ? { ...x, status: updated.status, handled_by: updated.handled_by } : x)));
+    notifyCatalogChanged();
   }
 
   const items = list.items ?? [];

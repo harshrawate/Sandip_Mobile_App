@@ -124,6 +124,14 @@ function CustomerForm({ existingId, initial }: { existingId: number | null; init
       notifyCatalogChanged();
     } catch (err) {
       setPayError(errorMessage(err, "Could not record the payment."));
+      // Dues changed elsewhere (422 "more than the dues"): pick up the current figure so a retry is not stuck.
+      try {
+        const fresh = await findById<Customer>(api, "/api/admin/customers", savedId.current as number);
+        base.current = fresh;
+        setServerDues(fresh.dues);
+      } catch {
+        /* keep the old figure */
+      }
     }
     setPayBusy(false);
   }

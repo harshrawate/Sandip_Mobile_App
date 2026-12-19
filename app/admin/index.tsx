@@ -4,6 +4,7 @@ import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useApi } from "../../src/api/ApiProvider";
 import type { DashboardStats } from "../../src/api/types";
+import { useCatalogChanged } from "../../src/admin/catalogUi";
 import { formatWhen, StatusBadge } from "../../src/admin/bookingUi";
 import { Button } from "../../src/components/Button";
 import { Card } from "../../src/components/Card";
@@ -28,6 +29,7 @@ function Stat({ label, value }: { label: string; value: string | number }) {
 export default function Dashboard() {
   const api = useApi();
   const { data, loading, error, reload } = useFetch(() => api.get<DashboardStats>("/api/admin/dashboard"), [api]);
+  useCatalogChanged(reload); // any admin save/delete elsewhere can change these numbers
   const [refreshing, setRefreshing] = useState(false);
 
   let body;

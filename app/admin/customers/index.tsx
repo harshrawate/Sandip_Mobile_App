@@ -3,7 +3,7 @@ import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Badge, DeleteControl, useCatalogChanged } from "../../../src/admin/catalogUi";
+import { Badge, DeleteControl, notifyCatalogChanged, useCatalogChanged } from "../../../src/admin/catalogUi";
 import { useApi } from "../../../src/api/ApiProvider";
 import type { Customer } from "../../../src/api/types";
 import { useAuth } from "../../../src/auth/AuthContext";
@@ -49,6 +49,7 @@ export default function Customers() {
   async function remove(c: Customer) {
     await api.del(`/api/admin/customers/${c.id}`);
     list.update((cur) => cur.filter((x) => x.id !== c.id), -1);
+    notifyCatalogChanged();
   }
 
   const items = list.items ?? [];
