@@ -49,7 +49,7 @@ export class HttpClient implements ApiClient {
     this.base = base.replace(/\/+$/, "");
   }
 
-  /** ok: new tokens saved. rejected: server refused the token (401/403) or none stored. transient: offline/429/5xx. */
+  /** ok: new tokens saved. rejected: server refused the token (4xx except 408/429) or none stored. transient: offline/429/5xx. */
   private async doRefresh(): Promise<RefreshResult> {
     const rt = await getRefreshToken();
     if (!rt) return { kind: "rejected" };
@@ -63,7 +63,8 @@ export class HttpClient implements ApiClient {
     } catch {
       return { kind: "transient", error: new ApiError(0, NETWORK_MESSAGE) };
     }
-    if (res.status === 401 || res.status === 403) return { kind: "rejected" };
+    // A bad or revoked token ends the session; offline, 408, 429 and 5xx are transient.
+    if (res.status >= 400 && res.status < 500 && res.status !== 408 && res.status !== 429) return { kind: "rejected" };
     if (!res.ok) {
       return { kind: "transient", error: new ApiError(res.status, res.statusText || `Request failed (${res.status})`) };
     }
@@ -109,7 +110,7 @@ export class HttpClient implements ApiClient {
 
   private async requestRaw(method: string, path: string, body?: unknown): Promise<Response> {
     let res = await this.send(method, path, body);
-    if (res.status === 401 && !NO_REFRESH_PATHS.includes(path)) {
+    if (res.status === 401 && !NO_REFRESH_PATHS.includes(path.split("?")[0])) {
       const r = await this.refreshOnce();
       if (r.kind === "transient") throw r.error;
       if (r.kind === "ok") {
@@ -195,8 +196,12 @@ export class HttpClient implements ApiClient {
   async download(path: string): Promise<{ uri: string; filename: string }> {
     const res = await this.requestRaw("GET", path);
     const cd = res.headers.get("Content-Disposition") ?? "";
-    const raw = /filename="?([^";]+)"?/i.exec(cd)?.[1] ?? (path.split("/").pop() || "download");
-    const filename = raw.replace(/[\\/]/g, "_");
+    const raw = /filename="?([^";]+)"?/i.exec(cd)?.[1] ?? (path.split("?")[0].split("/").pop() || "download");
+    let filename = raw.replace(/[\\/]/g, "_");
+    if (filename === "" || filename === "." || filename === "..") {
+      const last = (path.split("?")[0].split("/").pop() ?? "").replace(/[\\/]/g, "_");
+      filename = last && last !== "." && last !== ".." ? last : "download";
+    }
     if (Platform.OS === "web") {
       return { uri: URL.createObjectURL(await res.blob()), filename };
     }

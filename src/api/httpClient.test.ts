@@ -8,6 +8,7 @@ import {
   getAccessToken,
   getRefreshToken,
   saveTokens,
+  logoutOnce,
   setAuthHandlers,
 } from "./tokenStore";
 
@@ -15,7 +16,10 @@ const mockStore = new Map<string, string>();
 jest.mock("expo-secure-store", () => ({
   getItemAsync: async (k: string) => mockStore.get(k) ?? null,
   setItemAsync: async (k: string, v: string) => void mockStore.set(k, v),
-  deleteItemAsync: async (k: string) => void mockStore.delete(k),
+  deleteItemAsync: async (k: string) => {
+    await new Promise((r) => setTimeout(r, 10)); // slow delete: exposes unserialised writes
+    mockStore.delete(k);
+  },
 }));
 
 const mockFiles: { path: string; bytes?: Uint8Array; created?: unknown }[] = [];
@@ -182,6 +186,16 @@ describe("HttpClient session edge cases", () => {
     expect(mockStore.get("refresh_token")).toBe("r1");
   });
 
+  it.each([400, 403, 404])("a %i from refresh ends the session", async (status) => {
+    await saveTokens({ access_token: "old", refresh_token: "r1" });
+    const onLogout = jest.fn();
+    setAuthHandlers({ onLogout });
+    fetchMock.mockImplementation(async (url: string) =>
+      url.endsWith("/api/auth/refresh") ? json(status, { detail: "x" }) : json(401, { detail: "e" }));
+    await expect(new HttpClient(BASE).get("/api/a")).rejects.toMatchObject({ status: 401 });
+    expect(onLogout).toHaveBeenCalledTimes(1);
+  });
+
   it("a rejected refresh (403) logs out", async () => {
     await saveTokens({ access_token: "old", refresh_token: "r1" });
     const onLogout = jest.fn();
@@ -216,6 +230,12 @@ describe("HttpClient session edge cases", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it("login with a query string still skips refresh", async () => {
+    fetchMock.mockResolvedValue(json(401, { detail: "no" }));
+    await expect(new HttpClient(BASE).post("/api/auth/login?x=1", {})).rejects.toMatchObject({ status: 401 });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it("/api/auth/me can refresh", async () => {
     await saveTokens({ access_token: "old", refresh_token: "r1" });
     fetchMock.mockImplementation(async (url: string, init: RequestInit) => {
@@ -242,19 +262,24 @@ describe("HttpClient session edge cases", () => {
 
   it("a late logout delete cannot remove a newly saved refresh token", async () => {
     await saveTokens({ access_token: "a", refresh_token: "r1" });
-    const { logoutOnce } = jest.requireActual("./tokenStore") as typeof import("./tokenStore");
     const out = logoutOnce();
     await saveTokens({ access_token: "b", refresh_token: "r2" });
     await out;
     expect(mockStore.get("refresh_token")).toBe("r2");
+    expect(await getRefreshToken()).toBe("r2");
   });
 });
 
 describe("upload and download", () => {
-  afterEach(() => jest.restoreAllMocks());
+  const realCreate = (globalThis.URL as unknown as { createObjectURL?: unknown }).createObjectURL;
+  afterEach(() => {
+    jest.restoreAllMocks();
+    (globalThis.URL as unknown as { createObjectURL?: unknown }).createObjectURL = realCreate;
+  });
 
   it("native upload appends a file part named 'file' and leaves Content-Type to fetch", async () => {
     await saveTokens({ access_token: "acc", refresh_token: "r" });
+    const append = jest.spyOn(FormData.prototype, "append");
     fetchMock.mockResolvedValue(json(201, { id: 1 }));
     await new HttpClient(BASE).upload("/api/admin/products/1/images", {
       fields: { title: "x" },
@@ -265,22 +290,21 @@ describe("upload and download", () => {
     expect(init.method).toBe("POST");
     expect((init.headers as Record<string, string>)["Content-Type"]).toBeUndefined();
     expect(auth(init.headers)).toBe("Bearer acc");
-    const body = init.body as FormData;
-    expect(body.get("title")).toBe("x");
-    const file = body.get("file") as unknown;
-    // Test env FormData stringifies objects; a real RN FormData keeps {uri,name,type}.
-    expect(file).toBeTruthy();
+    expect(append).toHaveBeenCalledWith("title", "x");
+    expect(append).toHaveBeenCalledWith("file", { uri: "file:///tmp/pic.jpg", name: "pic.jpg", type: "image/jpeg" });
   });
 
   it("web upload fetches the uri into a Blob under field 'file'", async () => {
     jest.replaceProperty(Platform, "OS", "web");
+    const append = jest.spyOn(FormData.prototype, "append");
     fetchMock.mockImplementation(async (url: string) =>
       url.startsWith("blob:") ? new Response("img", { headers: { "Content-Type": "image/png" } }) : json(201, { id: 1 }));
     await new HttpClient(BASE).upload("/api/up", { files: [{ name: "file", uri: "blob:abc", mime: "image/png", filename: "p.png" }] });
     expect(fetchMock.mock.calls[0][0]).toBe("blob:abc");
-    const body = fetchMock.mock.calls[1][1].body as FormData;
-    const f = body.get("file") as unknown as { name?: string };
-    expect(f).toBeTruthy();
+    const call = append.mock.calls.find((c) => c[0] === "file");
+    expect(call?.[1]).toBeInstanceOf(Blob);
+    expect((call?.[1] as Blob).type).toBe("image/png");
+    expect(call?.[2]).toBe("p.png");
     expect((fetchMock.mock.calls[1][1].headers as Record<string, string>)["Content-Type"]).toBeUndefined();
   });
 
@@ -295,6 +319,13 @@ describe("upload and download", () => {
     expect(r.uri).toBe("file:///cache/.._INV_0001.pdf");
     expect(mockFiles[0].created).toEqual({ overwrite: true });
     expect(Array.from(mockFiles[0].bytes ?? [])).toEqual([80, 68, 70]);
+  });
+
+  it.each([".", "..", ""])("download falls back when the header filename is %p", async (name) => {
+    fetchMock.mockResolvedValue(new Response("x", { headers: { "Content-Disposition": `inline; filename="${name}"` } }));
+    const r = await new HttpClient(BASE).download("/api/admin/invoices/1/pdf?x=1");
+    expect(r.filename).toBe("pdf");
+    expect(r.uri).toBe("file:///cache/pdf");
   });
 
   it("web download returns a blob URL and does not touch the file system", async () => {
