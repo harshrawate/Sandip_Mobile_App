@@ -25,11 +25,14 @@ export interface MockClientOptions {
 // A 401 here is a real answer; refreshing would loop (same list as HttpClient).
 const NO_REFRESH_PATHS = ["/api/auth/login", "/api/auth/refresh"];
 
+// JSON round trip, like the wire: Blobs/Files/Dates in a body are NOT preserved, so routes must not expect them
+// (uploads pass file URIs instead).
 const clone = <T>(v: T): T => (v === undefined ? v : (JSON.parse(JSON.stringify(v)) as T));
 
 /**
  * In-memory stand-in for the backend: same paths, shapes, errors and role rules, plus the same
  * 401 -> refresh -> retry behaviour as `HttpClient`, so the app runs without a server.
+ * The mock and its seed data ship in production builds by design (demo mode when EXPO_PUBLIC_API_URL is unset).
  */
 export class MockClient implements ApiClient {
   readonly db: Db = createSeededDb();
@@ -146,6 +149,7 @@ export class MockClient implements ApiClient {
   async getWithTotal<T>(path: string, params?: QueryParams): Promise<{ data: T; total: number }> {
     const { data, total } = await this.request("GET", path, undefined, params);
     const len = Array.isArray(data) ? data.length : 0;
+    // Like HttpClient with a missing X-Total-Count header, a route that never calls setTotal falls back to the page length.
     return { data: data as T, total: total ?? len };
   }
 
@@ -172,6 +176,7 @@ export class MockClient implements ApiClient {
     return (await this.request("POST", path, form)).data as T;
   }
 
+  /** Answers 404 until a route returns `fileResult(...)` (the invoice PDF route does, Task 15). */
   async download(path: string): Promise<{ uri: string; filename: string }> {
     const { data } = await this.request("GET", path);
     if (!isFileResult(data)) throw new ApiError(404, "Not Found");

@@ -175,10 +175,10 @@ describe("MockClient token expiry and roles", () => {
   });
 
   it("a short accessTtlMs makes tokens expire", async () => {
-    const api = new MockClient({ latencyMs: 0, accessTtlMs: 1 });
+    const api = new MockClient({ latencyMs: 0, accessTtlMs: 200 });
     const t = await api.post<AuthTokens>("/api/auth/login", { email: "admin@demo.local", password: "admin12345" });
     await saveTokens(t);
-    await new Promise((r) => setTimeout(r, 5));
+    await new Promise((r) => setTimeout(r, 300));
     await expect(api.dispatch("GET", "/api/auth/me")).rejects.toMatchObject({ status: 401 });
     expect((await api.get<{ id: number }>("/api/auth/me")).id).toBe(1);
   });

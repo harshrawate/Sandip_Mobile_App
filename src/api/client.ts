@@ -1,4 +1,4 @@
-import { Image } from "react-native";
+import { Asset } from "expo-asset";
 import { HttpClient } from "./httpClient";
 import { DEMO_SCHEME, demoAsset } from "../mock/images";
 import { MockClient } from "../mock/MockClient";
@@ -50,8 +50,17 @@ export function resolveMediaUrl(path: string | null | undefined): string | null 
   if (!path) return null;
   if (path.startsWith(DEMO_SCHEME)) {
     // Bundled demo image: resolve to a URI the Image component can load offline.
-    const asset = demoAsset(path);
-    return (asset !== undefined && Image.resolveAssetSource(asset)?.uri) || path;
+    // expo-asset works on native and web (react-native-web has no Image.resolveAssetSource).
+    try {
+      const asset = demoAsset(path);
+      if (typeof asset === "number" || (asset && typeof asset === "object" && !Array.isArray(asset))) {
+        const uri = Asset.fromModule(asset as number).uri;
+        if (uri) return uri;
+      }
+    } catch {
+      /* fall through to the raw path */
+    }
+    return path;
   }
   if (/^([a-z][a-z0-9+.-]*:|\/\/)/i.test(path)) return path;
   const base = apiBaseUrl();

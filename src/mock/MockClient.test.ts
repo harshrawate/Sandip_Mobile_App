@@ -1,4 +1,4 @@
-import { Image } from "react-native";
+import { Asset } from "expo-asset";
 import { MockClient } from "./MockClient";
 import { Router } from "./router";
 import { DEMO_IMAGE_FILES, demoAsset, demoUrl } from "./images";
@@ -47,11 +47,25 @@ describe("seed data", () => {
 });
 
 describe("asset:// media urls", () => {
-  it("resolves bundled images and leaves unknown names alone", () => {
-    jest.spyOn(Image, "resolveAssetSource").mockReturnValue({ uri: "file:///bundle/x.png", width: 1, height: 1, scale: 1 });
-    expect(resolveMediaUrl(demoUrl("offer-1.png"))).toBe("file:///bundle/x.png");
+  it("resolves bundled images through expo-asset (real jest-expo asset module)", () => {
+    const uri = resolveMediaUrl(demoUrl("offer-1.png"));
+    expect(uri).not.toMatch(/^asset:\/\/demo\//);
+    expect(uri).toBeTruthy(); // jest-expo stubs the asset uri
+  });
+
+  it("resolves a web-style asset module (object with uri)", () => {
+    const spy = jest.spyOn(Asset, "fromModule").mockReturnValue({ uri: "/assets/offer-1.hash.png" } as Asset);
+    expect(resolveMediaUrl(demoUrl("offer-1.png"))).toBe("/assets/offer-1.hash.png");
+    spy.mockRestore();
+  });
+
+  it("falls back to the raw path for unknown names or a failing resolver", () => {
     expect(resolveMediaUrl("asset://demo/missing.png")).toBe("asset://demo/missing.png");
-    jest.restoreAllMocks();
+    const spy = jest.spyOn(Asset, "fromModule").mockImplementation(() => {
+      throw new Error("boom");
+    });
+    expect(resolveMediaUrl(demoUrl("offer-1.png"))).toBe("asset://demo/offer-1.png");
+    spy.mockRestore();
   });
 });
 
@@ -92,6 +106,30 @@ describe("MockClient", () => {
     api.reset();
     expect(api.db.bookings).toHaveLength(0);
     expect((await api.post<{ id: number }>("/api/bookings", { name: "C", phone: "9876543210" })).id).toBe(1);
+  });
+
+  it("pages stably through products tied on price and created_at", async () => {
+    const api = new MockClient({ latencyMs: 0 });
+    const src = api.db.products[0];
+    for (let i = 0; i < 4; i++) {
+      api.db.products.push({ ...src, id: 100 + i, slug: `tie-${i}`, name: `Tie ${i}`, price: "500", created_at: "2026-06-01T00:00:00.000Z" });
+    }
+    for (const sort of ["price_asc", "price_desc", "newest"]) {
+      const seen: number[] = [];
+      let total = 0;
+      for (let offset = 0; offset < 20; offset += 3) {
+        const page = await api.getPage<Product>("/api/products", { sort, limit: 3, offset });
+        total = page.total;
+        seen.push(...page.items.map((p) => p.id));
+      }
+      expect(total).toBe(15);
+      expect(seen).toHaveLength(15);
+      expect(new Set(seen).size).toBe(15);
+    }
+    const ties = (await api.getPage<Product>("/api/products", { sort: "price_asc", limit: 100 })).items.filter((p) => p.price === "500");
+    expect(ties.map((p) => p.id)).toEqual([100, 101, 102, 103]); // id ascending
+    const newest = (await api.getPage<Product>("/api/products", { sort: "newest", limit: 100 })).items.filter((p) => p.id >= 100);
+    expect(newest.map((p) => p.id)).toEqual([103, 102, 101, 100]); // id descending
   });
 
   it("applies the simulated latency", async () => {
