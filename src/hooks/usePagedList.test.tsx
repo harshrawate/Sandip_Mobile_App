@@ -98,3 +98,17 @@ test("reload refetches page 1", async () => {
   await waitFor(() => expect(fetchPage).toHaveBeenCalledTimes(2));
   await waitFor(() => expect(result.current.items?.length).toBe(2));
 });
+
+test("refresh refetches every loaded row in place, without going back to page 1", async () => {
+  let data = rows(1, 25);
+  const fetchPage = jest.fn(async (offset: number, limit: number): Promise<Paged<Row>> => ({ items: data.slice(offset, offset + limit), total: data.length }));
+  const { result } = await renderHook(() => usePagedList<Row>(fetchPage, []));
+  await waitFor(() => expect(result.current.items?.length).toBe(20));
+  await act(async () => result.current.loadMore());
+  await waitFor(() => expect(result.current.items?.length).toBe(25));
+  data = data.map((r) => (r.id === 22 ? { id: 99 } : r));
+  await act(async () => result.current.refresh());
+  await waitFor(() => expect(result.current.items?.map((r) => r.id)).toContain(99));
+  expect(result.current.items).toHaveLength(25);
+  expect(result.current.total).toBe(25);
+});

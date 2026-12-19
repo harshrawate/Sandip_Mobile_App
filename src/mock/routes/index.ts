@@ -8,6 +8,7 @@ import { registerDashboardRoutes } from "./dashboard";
 import { registerOfferRoutes } from "./offers";
 import { registerProductRoutes } from "./products";
 import { registerPublicRoutes } from "./public";
+import { registerStockRoutes } from "./stock";
 
 /**
  * Every route module of the mock backend. Tasks 11-16 add theirs here: create `routes/<name>.ts` exporting
@@ -22,4 +23,5 @@ export function registerAllRoutes(r: Router, ttl: () => TokenTtl): void {
   registerProductRoutes(r);
   registerOfferRoutes(r);
   registerCustomerRoutes(r);
+  registerStockRoutes(r);
 }

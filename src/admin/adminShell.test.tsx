@@ -102,7 +102,7 @@ const files = {
   "admin/customers/index": () => <Text>Customers page</Text>,
   "admin/invoices/index": () => <Text>Invoices page</Text>,
   "admin/offers/index": () => <Text>Offers page</Text>,
-  "admin/stock": () => <Text>Stock page</Text>,
+  "admin/stock/index": () => <Text>Stock page</Text>,
 };
 
 function signedIn(role: string) {

@@ -105,7 +105,8 @@ export default function AdminLayout() {
         <Tabs.Screen name="products/[id]" options={HIDDEN} />
         <Tabs.Screen name="offers/index" options={HIDDEN} />
         <Tabs.Screen name="offers/[id]" options={HIDDEN} />
-        <Tabs.Screen name="stock" options={HIDDEN} />
+        <Tabs.Screen name="stock/index" options={HIDDEN} />
+        <Tabs.Screen name="stock/[id]" options={HIDDEN} />
         <Tabs.Screen name="employees" options={HIDDEN} />
         <Tabs.Screen name="shop-profile" options={HIDDEN} />
         <Tabs.Screen name="login" options={HIDDEN} />

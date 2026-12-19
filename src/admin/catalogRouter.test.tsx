@@ -8,6 +8,8 @@ import CustomerForm from "../../app/admin/customers/[id]";
 import Customers from "../../app/admin/customers/index";
 import OfferForm from "../../app/admin/offers/[id]";
 import Offers from "../../app/admin/offers/index";
+import StockForm from "../../app/admin/stock/[id]";
+import Stock from "../../app/admin/stock/index";
 import ProductForm from "../../app/admin/products/[id]";
 import Products from "../../app/admin/products/index";
 import { ApiProvider } from "../api/ApiProvider";
@@ -16,7 +18,7 @@ import { __resetTokensForTests, saveTokens } from "../api/tokenStore";
 import type { AuthTokens } from "../api/types";
 import { AuthProvider } from "../auth/AuthContext";
 import type { MockClient } from "../mock/MockClient";
-import { DEMO_STAFF } from "../mock/seed";
+import { DEMO_ADMIN, DEMO_STAFF } from "../mock/seed";
 import { markIntentionalLogout } from "./logoutIntent";
 
 // Real expo-router here (no router mock): these cover what a mocked router cannot, i.e. tab screens that stay mounted.
@@ -55,7 +57,8 @@ const files = {
   "admin/customers/index": Customers,
   "admin/customers/[id]": CustomerForm,
   "admin/invoices/index": stub("invoices"),
-  "admin/stock": stub("stock"),
+  "admin/stock/index": Stock,
+  "admin/stock/[id]": StockForm,
   "admin/employees": stub("employees"),
   "admin/shop-profile": stub("shop"),
   "admin/products/index": Products,
@@ -170,5 +173,49 @@ describe("admin forms with the real router", () => {
     await screen.findByText(/Dues now/, undefined, T);
     await act(async () => router.push("/admin"));
     expect(await screen.findByLabelText("Total dues: ₹3,251", undefined, T)).toBeTruthy();
+  });
+
+  it("two stock entries in a row make two entries; back lands on the list", async () => {
+    await renderRouter(files, { initialUrl: "/admin/stock" });
+    const before = db.stock.length;
+    for (const name of ["Stock A", "Stock B"]) {
+      await fireEvent.press(await screen.findByText("Add stock entry", undefined, T));
+      const n = await field("Item name");
+      expect(n.props.value).toBe(""); // fresh form, not the previous entry
+      await fireEvent.changeText(n, name);
+      await fireEvent.changeText(screen.getByLabelText("Quantity"), "3");
+      await fireEvent.changeText(screen.getByLabelText("Unit cost"), "10");
+      await fireEvent.press(screen.getByText("Save"));
+      await waitFor(() => expect(screen).toHavePathname("/admin/stock"), T);
+      await waitFor(() => expect(db.stock.some((e) => e.item_name === name)).toBe(true), T);
+    }
+    expect(db.stock).toHaveLength(before + 2);
+    expect(await screen.findByText("Stock B", undefined, T)).toBeTruthy(); // list reloaded
+  });
+
+  it("re-opening a stock entry drops unsaved edits and shows server data", async () => {
+    await saveTokens(await (getApi() as MockClient).post<AuthTokens>("/api/auth/login", DEMO_ADMIN));
+    await renderRouter(files, { initialUrl: "/admin/stock" });
+    await fireEvent.press(await screen.findByLabelText("Edit Mi 20W Fast Charger", undefined, T));
+    await fireEvent.changeText(await screen.findByDisplayValue("Mi 20W Fast Charger", undefined, T), "Unsaved junk");
+    await fireEvent.press(screen.getByLabelText("Go back"));
+    await waitFor(() => expect(screen).toHavePathname("/admin/stock"), T);
+    await fireEvent.press(await screen.findByLabelText("Edit Mi 20W Fast Charger", undefined, T));
+    expect(await screen.findByDisplayValue("Mi 20W Fast Charger", undefined, T)).toBeTruthy();
+    expect(screen.queryByDisplayValue("Unsaved junk")).toBeNull();
+  });
+
+  it("dashboard stock-in this month follows an entry added on the stock screen", async () => {
+    const { router } = require("expo-router");
+    await renderRouter(files, { initialUrl: "/admin" });
+    expect(await screen.findByLabelText("Stock-in this month: ₹9,495", undefined, T)).toBeTruthy();
+    await act(async () => router.push("/admin/stock/new"));
+    await fireEvent.changeText(await field("Item name"), "Dash Item");
+    await fireEvent.changeText(screen.getByLabelText("Quantity"), "5");
+    await fireEvent.changeText(screen.getByLabelText("Unit cost"), "100");
+    await fireEvent.press(screen.getByText("Save"));
+    await waitFor(() => expect(db.stock.some((e) => e.item_name === "Dash Item")).toBe(true), T);
+    await act(async () => router.push("/admin"));
+    expect(await screen.findByLabelText("Stock-in this month: ₹9,995", undefined, T)).toBeTruthy();
   });
 });

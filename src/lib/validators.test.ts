@@ -8,3 +8,13 @@ describe("validators", () => {
     expect(isMoney("1.005")).toBe(false);
   });
 });
+
+import { isIsoDate } from "./validators";
+test("isIsoDate accepts real dates only", () => {
+  expect(isIsoDate("2026-12-19")).toBe(true);
+  expect(isIsoDate("2028-02-29")).toBe(true);
+  expect(isIsoDate("2026-02-29")).toBe(false);
+  expect(isIsoDate("2026-13-01")).toBe(false);
+  expect(isIsoDate("19-12-2026")).toBe(false);
+  expect(isIsoDate("")).toBe(false);
+});

@@ -27,8 +27,50 @@ export function usePagedList<T extends { id: number | string }>(
   const totalRef = useRef(0);
   const fetchRef = useRef(fetchPage);
   fetchRef.current = fetchPage;
+  const keepRef = useRef(0);
+  const prevDeps = useRef<DependencyList | null>(null);
 
   useEffect(() => {
+    const keep = keepRef.current;
+    keepRef.current = 0;
+    const same = prevDeps.current !== null && prevDeps.current.length === deps.length && prevDeps.current.every((d, i) => Object.is(d, deps[i]));
+    prevDeps.current = deps;
+    if (keep > 0 && same) {
+      // Refresh: refetch everything already on screen so the list does not jump back to page 1.
+      const mine = ++gen.current;
+      busyMore.current = true;
+      setLoadingMore(false);
+      setMoreError(false);
+      (async () => {
+        let all: T[] = [];
+        let n = 0;
+        while (all.length < keep) {
+          const page = await fetchRef.current(all.length, Math.min(100, keep - all.length));
+          n = page.total;
+          if (!page.items.length) break;
+          all = [...all, ...page.items];
+          if (all.length >= n) break;
+        }
+        return { all, n };
+      })().then(
+        ({ all, n }) => {
+          if (mine !== gen.current) return;
+          itemsRef.current = all;
+          length.current = all.length;
+          totalRef.current = n;
+          busyMore.current = false;
+          setItems(all);
+          setTotal(n);
+        },
+        () => {
+          if (mine !== gen.current) return;
+          busyMore.current = false; // keep what is on screen
+        },
+      );
+      return () => {
+        if (gen.current === mine) gen.current++;
+      };
+    }
     const mine = ++gen.current;
     busyMore.current = false;
     initial.current = true;
@@ -106,6 +148,11 @@ export function usePagedList<T extends { id: number | string }>(
   }, []);
 
   const reload = useCallback(() => setTick((n) => n + 1), []);
+  /** Like `reload`, but keeps the rows already loaded (refetched in place) instead of going back to page 1. */
+  const refresh = useCallback(() => {
+    keepRef.current = length.current;
+    setTick((n) => n + 1);
+  }, []);
 
-  return { items, total, loading, loadingMore, error, moreError, loadMore, reload, update };
+  return { items, total, loading, loadingMore, error, moreError, loadMore, reload, refresh, update };
 }
