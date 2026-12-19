@@ -25,7 +25,7 @@ function queryString(params?: QueryParams): string {
 }
 
 /** FastAPI validation errors are `[{ loc: [...], msg }]`; render them as "field: message; ...". */
-function detailMessage(detail: unknown, fallback: string): string {
+export function detailMessage(detail: unknown, fallback: string): string {
   if (typeof detail === "string") return detail;
   if (Array.isArray(detail)) {
     const parts = detail.map((x: { loc?: unknown[]; msg?: unknown }) => {

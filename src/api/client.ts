@@ -1,4 +1,6 @@
+import { Image } from "react-native";
 import { HttpClient } from "./httpClient";
+import { DEMO_SCHEME, demoAsset } from "../mock/images";
 import { MockClient } from "../mock/MockClient";
 import type { Paged } from "./types";
 
@@ -41,11 +43,16 @@ export function apiBaseUrl(): string {
   return (process.env.EXPO_PUBLIC_API_URL ?? "").trim().replace(/\/+$/, "");
 }
 
-/** Join a relative `/uploads/...` path to the API base; absolute, data: and file: URIs pass through. */
+/** Join a relative `/uploads/...` path to the API base; absolute, data: and file: URIs pass through; `asset://demo/<name>` resolves to the bundled demo image. */
 export function resolveMediaUrl(path: string): string;
 export function resolveMediaUrl(path: string | null | undefined): string | null;
 export function resolveMediaUrl(path: string | null | undefined): string | null {
   if (!path) return null;
+  if (path.startsWith(DEMO_SCHEME)) {
+    // Bundled demo image: resolve to a URI the Image component can load offline.
+    const asset = demoAsset(path);
+    return (asset !== undefined && Image.resolveAssetSource(asset)?.uri) || path;
+  }
   if (/^([a-z][a-z0-9+.-]*:|\/\/)/i.test(path)) return path;
   const base = apiBaseUrl();
   if (!base) return path;

@@ -1,0 +1,13 @@
+import type { TokenTtl } from "../auth";
+import type { Router } from "../router";
+import { registerAuthRoutes } from "./auth";
+import { registerPublicRoutes } from "./public";
+
+/**
+ * Every route module of the mock backend. Tasks 11-16 add theirs here: create `routes/<name>.ts` exporting
+ * `registerXRoutes(r: Router)`, import it, and call it below.
+ */
+export function registerAllRoutes(r: Router, ttl: () => TokenTtl): void {
+  registerPublicRoutes(r);
+  registerAuthRoutes(r, ttl);
+}
