@@ -2,6 +2,7 @@ import { usePathname, useRouter } from "expo-router";
 import { Pressable, StyleSheet, Text } from "react-native";
 import { useAuth } from "../auth/AuthContext";
 import { BottomSheet } from "../components/BottomSheet";
+import { markIntentionalLogout } from "./logoutIntent";
 import { colors, font, radius, spacing } from "../theme";
 
 interface Item {
@@ -56,7 +57,8 @@ export function MoreSheet({ visible, onClose }: { visible: boolean; onClose: () 
         danger
         onPress={() => {
           onClose();
-          // Leave the admin area first so the guard does not bounce through the login screen.
+          // The guard reads this flag and redirects to the public home even if the navigation below has not committed yet.
+          markIntentionalLogout();
           router.replace("/");
           logout();
         }}

@@ -1,8 +1,9 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Redirect, Tabs, usePathname, useRouter, useSegments } from "expo-router";
-import { useState, type ComponentProps } from "react";
+import { useEffect, useState, type ComponentProps } from "react";
 import { Pressable, StyleSheet, Text, View, type ColorValue } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { isIntentionalLogout, markIntentionalLogout } from "../../src/admin/logoutIntent";
 import { isMorePath, MoreSheet } from "../../src/admin/MoreSheet";
 import { useAuth } from "../../src/auth/AuthContext";
 import { Button } from "../../src/components/Button";
@@ -21,7 +22,7 @@ const icon = (name: IconName, focused: IconName) =>
 const HIDDEN: ScreenProps["options"] = { href: null };
 
 export default function AdminLayout() {
-  const { user, loading, restoreFailed, retryRestore } = useAuth();
+  const { user, loading, restoreFailed, retryRestore, logout } = useAuth();
   const segments = useSegments();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -30,19 +31,33 @@ export default function AdminLayout() {
   // The login route is never guarded: it is where the guard sends people.
   const onLogin = (segments as string[])[1] === "login";
 
+  // A signed-in session clears any leftover logout intent.
+  useEffect(() => {
+    if (user) markIntentionalLogout(false);
+  }, [user]);
+
   if (loading) return <PageLoader />;
   if (restoreFailed) return <ErrorRetry message="Could not reach the server to restore your session." onRetry={retryRestore} />;
   if (!onLogin) {
-    if (!user) return <Redirect href="/admin/login" />;
+    if (!user) return <Redirect href={isIntentionalLogout() ? "/" : "/admin/login"} />;
     if (user.role !== "admin" && user.role !== "employee") {
       return (
-        <View style={styles.notAllowed}>
+        <SafeAreaView style={styles.notAllowed}>
           <Text accessibilityRole="header" style={styles.naTitle}>
             Not allowed
           </Text>
           <Text style={styles.naText}>Your account does not have access to the staff area.</Text>
           <Button title="Exit" onPress={() => router.replace("/")} />
-        </View>
+          <Button
+            title="Logout"
+            variant="secondary"
+            onPress={() => {
+              markIntentionalLogout();
+              router.replace("/");
+              logout();
+            }}
+          />
+        </SafeAreaView>
       );
     }
   }
@@ -56,7 +71,7 @@ export default function AdminLayout() {
           tabBarActiveTintColor: colors.green700,
           tabBarInactiveTintColor: colors.muted,
           tabBarLabelStyle: { fontSize: font.xs, fontWeight: "600" },
-          tabBarStyle: onLogin ? { display: "none" } : { height: 56 + insets.bottom, paddingBottom: insets.bottom, paddingTop: 6 },
+          tabBarStyle: onLogin ? { display: "none" } : { height: 64 + insets.bottom, paddingBottom: insets.bottom, paddingTop: 6 },
         }}
       >
         <Tabs.Screen name="index" options={{ title: "Dashboard", tabBarIcon: icon("speedometer-outline", "speedometer") }} />

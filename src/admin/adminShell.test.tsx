@@ -1,4 +1,7 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { markIntentionalLogout } from "./logoutIntent";
+import { act } from "@testing-library/react-native";
+import { router } from "expo-router";
 import { renderRouter } from "expo-router/testing-library";
 import { View, Text } from "react-native";
 import AdminLayout from "../../app/admin/_layout";
@@ -11,7 +14,7 @@ import More from "../../app/admin/more";
 import { ApiProvider } from "../api/ApiProvider";
 import { AuthProvider } from "../auth/AuthContext";
 import { __resetApiForTests } from "../api/client";
-import { __resetTokensForTests, getAccessToken, getRefreshToken } from "../api/tokenStore";
+import { __resetTokensForTests, getAccessToken, getRefreshToken, logoutOnce } from "../api/tokenStore";
 
 const mockStore = new Map<string, string>();
 jest.mock("expo-secure-store", () => ({
@@ -32,6 +35,7 @@ beforeEach(() => {
   jest.spyOn(console, "error").mockImplementation((...a: unknown[]) => {
     if (!String(a[0]).includes("act(")) err(...a);
   });
+  markIntentionalLogout(false);
   mockStore.clear();
   __resetTokensForTests();
   __resetApiForTests();
@@ -217,7 +221,85 @@ describe("admin shell", () => {
     await openMore();
     await fireEvent.press(await screen.findByLabelText("Logout"));
     expect(await screen.findByText("Public home")).toBeTruthy();
-    await waitFor(async () => expect(await getRefreshToken()).toBeNull());
+    await waitFor(() => expect(mockStore.has("refresh_token")).toBe(false)); // storage delete finished
+    expect(await getRefreshToken()).toBeNull();
     expect(await getAccessToken()).toBeNull();
+  });
+
+  it("logout lands on public home even when router.replace commits late", async () => {
+    signedIn("admin");
+    await renderRouter(files, { initialUrl: "/admin" });
+    await openMore();
+    const logoutRow = await screen.findByLabelText("Logout");
+    const spy = jest.spyOn(router, "replace").mockImplementation(() => undefined);
+    await fireEvent.press(logoutRow);
+    expect(await screen.findByText("Public home")).toBeTruthy();
+    expect(screen).toHavePathname("/");
+    await waitFor(() => expect(mockStore.has("refresh_token")).toBe(false)); // storage delete finished
+    expect(await getRefreshToken()).toBeNull();
+    spy.mockRestore();
+  });
+
+  it("a forced logout (failed refresh) still goes to the login screen", async () => {
+    signedIn("admin");
+    await renderRouter(files, { initialUrl: "/admin" });
+    await screen.findByRole("header", { name: "Dashboard" });
+    await act(async () => {
+      await logoutOnce();
+    });
+    expect(await screen.findByText("Sign in")).toBeTruthy();
+    expect(screen).toHavePathname("/admin/login");
+  });
+
+  it("/admin/more redirects to the dashboard", async () => {
+    signedIn("admin");
+    await renderRouter(files, { initialUrl: "/admin/more" });
+    await waitFor(() => expect(screen).toHavePathname("/admin"));
+    expect(await screen.findByRole("header", { name: "Dashboard" })).toBeTruthy();
+  });
+
+  it("Not allowed screen has Logout that clears the session", async () => {
+    signedIn("user");
+    await renderRouter(files, { initialUrl: "/admin" });
+    await screen.findByText("Not allowed");
+    await fireEvent.press(screen.getByText("Logout"));
+    expect(await screen.findByText("Public home")).toBeTruthy();
+    await waitFor(() => expect(mockStore.has("refresh_token")).toBe(false)); // storage delete finished
+    expect(await getRefreshToken()).toBeNull();
+  });
+
+  it("login: show/hide password toggle", async () => {
+    await renderRouter(files, { initialUrl: "/admin/login" });
+    const pw = await screen.findByLabelText("Password");
+    expect(pw.props.secureTextEntry).toBe(true);
+    await fireEvent.press(screen.getByLabelText("Show password"));
+    expect(screen.getByLabelText("Password").props.secureTextEntry).toBe(false);
+    expect(screen.getByLabelText("Hide password")).toBeTruthy();
+  });
+
+  it("login: empty fields show validation and make no request", async () => {
+    await renderRouter(files, { initialUrl: "/admin/login" });
+    await fireEvent.press(await screen.findByText("Sign in"));
+    expect(await screen.findByText("Enter your email and password")).toBeTruthy();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("login: double submit sends one request", async () => {
+    let release!: (r: Response) => void;
+    fetchMock.mockReturnValue(new Promise<Response>((res) => (release = res)));
+    await renderRouter(files, { initialUrl: "/admin/login" });
+    await fireEvent.changeText(await screen.findByLabelText("Email"), "a@b.c");
+    await fireEvent.changeText(screen.getByLabelText("Password"), "pw");
+    await fireEvent.press(screen.getByText("Sign in"));
+    await fireEvent.press(screen.getByText("Sign in"));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await act(async () => release(json(200, tokens("admin"))));
+    expect(await screen.findByRole("header", { name: "Dashboard" })).toBeTruthy();
+  });
+
+  it("login: already signed in redirects to the dashboard", async () => {
+    signedIn("employee");
+    await renderRouter(files, { initialUrl: "/admin/login" });
+    await waitFor(() => expect(screen).toHavePathname("/admin"));
   });
 });
