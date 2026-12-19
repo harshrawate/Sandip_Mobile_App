@@ -3,6 +3,8 @@ import type { Booking, Category, Customer, Invoice, Offer, Product, ShopProfile,
 /** Stored user; `password` is plain text because this is fake demo data. */
 export interface DbUser extends User {
   password: string;
+  /** Bumped on password reset and deactivation; tokens issued at an older version stop working (like the backend). */
+  token_version: number;
 }
 
 /** In-memory tables. Later tasks add their own tables (customers, stock, invoices...) here. */

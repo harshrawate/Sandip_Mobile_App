@@ -5,10 +5,12 @@ import { registerAuthRoutes } from "./auth";
 import { registerBookingRoutes } from "./bookings";
 import { registerCustomerRoutes } from "./customers";
 import { registerDashboardRoutes } from "./dashboard";
+import { registerEmployeeRoutes } from "./employees";
 import { registerInvoiceRoutes } from "./invoices";
 import { registerOfferRoutes } from "./offers";
 import { registerProductRoutes } from "./products";
 import { registerPublicRoutes } from "./public";
+import { registerShopProfileRoutes } from "./shopProfile";
 import { registerStockRoutes } from "./stock";
 
 /**
@@ -26,4 +28,6 @@ export function registerAllRoutes(r: Router, ttl: () => TokenTtl): void {
   registerCustomerRoutes(r);
   registerStockRoutes(r);
   registerInvoiceRoutes(r);
+  registerEmployeeRoutes(r);
+  registerShopProfileRoutes(r);
 }

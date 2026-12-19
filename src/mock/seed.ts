@@ -77,8 +77,8 @@ export function createSeededDb(): Db {
   const createdAt = new Date(BASE_TIME).toISOString();
 
   db.users.push(
-    { id: 1, name: "Demo Admin", email: DEMO_ADMIN.email, password: DEMO_ADMIN.password, role: "admin", is_active: true },
-    { id: 2, name: "Demo Staff", email: DEMO_STAFF.email, password: DEMO_STAFF.password, role: "employee", is_active: true },
+    { id: 1, name: "Demo Admin", email: DEMO_ADMIN.email, password: DEMO_ADMIN.password, role: "admin", is_active: true, token_version: 0 },
+    { id: 2, name: "Demo Staff", email: DEMO_STAFF.email, password: DEMO_STAFF.password, role: "employee", is_active: true, token_version: 0 },
   );
   db.seq.users = 2;
 

@@ -7,6 +7,8 @@ import InvoiceDetail from "../../app/admin/invoices/[id]";
 import Invoices from "../../app/admin/invoices/index";
 import NewInvoice from "../../app/admin/invoices/new";
 import Dashboard from "../../app/admin/index";
+import Employees from "../../app/admin/employees";
+import ShopProfileAdmin from "../../app/admin/shop-profile";
 import CustomerForm from "../../app/admin/customers/[id]";
 import Customers from "../../app/admin/customers/index";
 import OfferForm from "../../app/admin/offers/[id]";
@@ -64,8 +66,8 @@ const files = {
   "admin/invoices/[id]": InvoiceDetail,
   "admin/stock/index": Stock,
   "admin/stock/[id]": StockForm,
-  "admin/employees": stub("employees"),
-  "admin/shop-profile": stub("shop"),
+  "admin/employees": Employees,
+  "admin/shop-profile": ShopProfileAdmin,
   "admin/products/index": Products,
   "admin/products/[id]": ProductForm,
   "admin/offers/index": Offers,
@@ -266,5 +268,55 @@ describe("admin forms with the real router", () => {
     await screen.findByText("Invoice cancelled.", undefined, T);
     await act(async () => router.push("/admin"));
     expect(await screen.findByLabelText("Invoices this month: ₹20,298", undefined, T)).toBeTruthy();
+  });
+  it("two employee creates in a row make two employees; the second form starts empty; re-visit drops unsaved text", async () => {
+    await saveTokens(await (getApi() as MockClient).post<AuthTokens>("/api/auth/login", DEMO_ADMIN));
+    await renderRouter(files, { initialUrl: "/admin/employees" });
+    const before = db.users.length;
+    for (const [name, email] of [["Emp A", "emp.a@shop.test"], ["Emp B", "emp.b@shop.test"]]) {
+      await fireEvent.press(await screen.findByText("Add employee", undefined, T));
+      const n = await field("Name");
+      expect(n.props.value).toBe("");
+      expect(screen.getByLabelText("Password").props.value).toBe("");
+      await fireEvent.changeText(n, name);
+      await fireEvent.changeText(screen.getByLabelText("Email"), email);
+      await fireEvent.changeText(screen.getByLabelText("Password"), "longenough");
+      await fireEvent.press(screen.getByText("Save employee"));
+      await waitFor(() => expect(db.users.some((u) => u.email === email)).toBe(true), T);
+      await screen.findByText(`${name} was added.`, undefined, T);
+    }
+    expect(db.users).toHaveLength(before + 2);
+    await fireEvent.press(screen.getByText("Add employee"));
+    await fireEvent.changeText(await field("Name"), "Unsaved junk");
+    const { router } = require("expo-router");
+    await act(async () => router.push("/admin"));
+    await act(async () => router.push("/admin/employees"));
+    await screen.findByText("Emp B", undefined, T);
+    expect(screen.queryByDisplayValue("Unsaved junk")).toBeNull();
+  });
+
+  it("employee role cannot open employees or shop profile (back on the dashboard)", async () => {
+    await renderRouter(files, { initialUrl: "/admin/employees" });
+    await waitFor(() => expect(screen).toHavePathname("/admin"), T);
+    const { router } = require("expo-router");
+    await act(async () => router.push("/admin/shop-profile"));
+    await waitFor(() => expect(screen).toHavePathname("/admin"), T);
+  });
+
+  it("shop profile re-visit drops unsaved edits and shows saved server data", async () => {
+    await saveTokens(await (getApi() as MockClient).post<AuthTokens>("/api/auth/login", DEMO_ADMIN));
+    const { router } = require("expo-router");
+    await renderRouter(files, { initialUrl: "/admin/shop-profile" });
+    const shop = await field("Shop name");
+    await fireEvent.changeText(shop, "Unsaved junk");
+    await act(async () => router.push("/admin"));
+    await act(async () => router.push("/admin/shop-profile"));
+    await waitFor(() => expect(screen.getByLabelText("Shop name").props.value).toBe(db.profile.shop_name), T);
+    await fireEvent.changeText(screen.getByLabelText("Shop name"), "Saved Name");
+    await fireEvent.press(screen.getByText("Save"));
+    await waitFor(() => expect(db.profile.shop_name).toBe("Saved Name"), T);
+    await act(async () => router.push("/admin"));
+    await act(async () => router.push("/admin/shop-profile"));
+    await waitFor(() => expect(screen.getByLabelText("Shop name").props.value).toBe("Saved Name"), T);
   });
 });

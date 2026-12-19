@@ -76,6 +76,15 @@ let cached: ShopDetails | null = null;
 // One request shared by all concurrent mounts; cleared on failure so the next mount retries.
 let inflight: Promise<ShopDetails> | null = null;
 
+const refreshListeners = new Set<() => void>();
+
+/** Drops the cached profile and reloads it in every mounted provider (call after the admin saves the profile). */
+export function refreshShopProfile(): void {
+  cached = null;
+  inflight = null;
+  refreshListeners.forEach((fn) => fn());
+}
+
 export function __resetShopProfileForTests(): void {
   cached = null;
   inflight = null;
@@ -93,6 +102,13 @@ export function ShopProfileProvider({ children }: { children: ReactNode }) {
   const api = useApi();
   const [profile, setProfile] = useState<ShopDetails>(cached ?? FALLBACK);
   const [loading, setLoading] = useState(cached === null);
+  const [generation, setGeneration] = useState(0);
+
+  useEffect(() => {
+    const bump = () => setGeneration((g) => g + 1);
+    refreshListeners.add(bump);
+    return () => void refreshListeners.delete(bump);
+  }, []);
 
   useEffect(() => {
     if (cached) return;
@@ -121,7 +137,7 @@ export function ShopProfileProvider({ children }: { children: ReactNode }) {
     return () => {
       alive = false;
     };
-  }, [api]);
+  }, [api, generation]);
 
   return <Ctx.Provider value={{ profile, loading }}>{children}</Ctx.Provider>;
 }
