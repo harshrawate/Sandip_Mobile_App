@@ -8,3 +8,9 @@ export function classifyLink(link: string | null | undefined): LinkKind {
   if (v.startsWith("/")) return v.startsWith("//") ? null : "internal";
   return /^https?:\/\/[^/?#\s]+/i.test(v) ? "external" : null;
 }
+
+/** Call and WhatsApp links for a stored 10-digit Indian mobile number. */
+export function phoneLinks(phone: string): { tel: string; whatsapp: string } {
+  const digits = phone.replace(/\D/g, "").replace(/^91(?=\d{10}$)/, "");
+  return { tel: `tel:+91${digits}`, whatsapp: `https://wa.me/91${digits}` };
+}

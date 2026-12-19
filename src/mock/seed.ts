@@ -1,4 +1,5 @@
-import type { Product } from "../api/types";
+import type { Booking, BookingStatus, Product, StockEntry, InvoiceSummary } from "../api/types";
+import { istBounds, lastMonthEnd } from "./clock";
 import { emptyDb, type Db } from "./db";
 import { demoUrl } from "./images";
 
@@ -119,6 +120,8 @@ export function createSeededDb(): Db {
   });
   db.seq.offers = OFFERS.length;
 
+  seedAdminData(db);
+
   // Clearly fake details so nobody mistakes the demo for a real shop.
   db.profile = {
     shop_name: "Demo Mobile & Appliances (placeholder)",
@@ -135,4 +138,71 @@ export function createSeededDb(): Db {
     owner_photo_url: demoUrl("owner.png"),
   };
   return db;
+}
+
+const NAMES = ["Asha Patil", "Ravi Kumar", "Meena Shah", "Imran Khan", "Sunita Rao", "Vijay More", "Pooja Jadhav", "Anil Deshmukh", "Kavita Nair"];
+const STATUS_CYCLE: BookingStatus[] = ["new", "new", "contacted", "visited", "closed", "new", "contacted"];
+
+/**
+ * Admin demo data, dated relative to now (bookings, stock and invoices) so the dashboard's "today" and
+ * "this month" numbers are never empty. Later admin tasks extend these tables.
+ */
+function seedAdminData(db: Db): void {
+  const now = Date.now();
+  const { dayStartMs, today } = istBounds(now);
+  const COUNT = 26;
+  const catalog = db.products.filter((p) => !p.is_hidden);
+  for (let i = 1; i <= COUNT; i++) {
+    const fromNewest = COUNT - i; // id COUNT is the newest
+    // The 3 newest are "today" (never before the IST day start); older ones are spread over previous days.
+    const at = fromNewest < 3 ? Math.max(dayStartMs, now - (fromNewest + 1) * 60_000) : dayStartMs - (fromNewest - 2) * 3_600_000 * 7;
+    const product = i % 4 === 0 ? null : catalog[i % catalog.length];
+    const b: Booking = {
+      id: i,
+      status: STATUS_CYCLE[i % STATUS_CYCLE.length],
+      created_at: new Date(at).toISOString(),
+      product_id: product?.id ?? null,
+      name: NAMES[i % NAMES.length],
+      phone: `98765${String(43200 + i).padStart(5, "0")}`,
+      note: "",
+      handled_by: null,
+      product_name: product?.name ?? null,
+    };
+    db.bookings.push(b);
+  }
+  db.seq.bookings = COUNT;
+
+  const stamp = new Date(now).toISOString();
+  db.customers.push(
+    { id: 1, name: "Asha Patil", phone: "9876543201", address: "12 Market Road", dues: "1500.00", note: "", created_at: stamp },
+    { id: 2, name: "Ravi Kumar", phone: "9876543202", address: "4 Station Lane", dues: "0.00", note: "", created_at: stamp },
+    { id: 3, name: "Meena Shah", phone: "9876543203", address: "9 Temple Street", dues: "2750.50", note: "", created_at: stamp },
+  );
+  db.seq.customers = 3;
+
+  const entry = (id: number, entry_date: string, item_name: string, quantity: number, unit_cost: string): StockEntry => ({
+    id, entry_date, item_name, product_id: null, quantity, unit_cost, supplier: "Demo Supplier", note: "", created_by: 1, created_at: stamp,
+  });
+  db.stock.push(
+    entry(1, today, "Mi 20W Fast Charger", 5, "1200.00"),
+    entry(2, today, "boAt Airdopes 141 Earbuds", 10, "349.50"),
+    entry(3, lastMonthEnd(now), "Ambrane 10000 mAh Power Bank", 20, "500.00"), // last month: not counted
+  );
+  db.seq.stock = 3;
+
+  const invoice = (id: number, customerId: number, date: string, total: string, status: InvoiceSummary["status"]): InvoiceSummary => {
+    const c = db.customers.find((x) => x.id === customerId)!;
+    return {
+      id, number: `INV-${String(id).padStart(4, "0")}`, customer_id: c.id, customer_name: c.name, customer_phone: c.phone, date,
+      subtotal: total, discount: "0.00", tax_total: "0.00", total, amount_paid: total, add_remainder_to_dues: false, dues_added: "0.00",
+      status, created_by: 1, created_at: stamp, cancelled_at: status === "cancelled" ? stamp : null,
+    };
+  };
+  db.invoices.push(
+    invoice(1, 1, today, "18999.00", "active"),
+    invoice(2, 2, today, "1299.00", "active"),
+    invoice(3, 3, today, "69900.00", "cancelled"), // cancelled: not counted
+    invoice(4, 1, lastMonthEnd(now), "5000.00", "active"), // last month: not counted
+  );
+  db.seq.invoices = 4;
 }

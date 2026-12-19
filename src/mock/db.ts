@@ -1,4 +1,4 @@
-import type { Booking, Category, Offer, Product, ShopProfile, User } from "../api/types";
+import type { Booking, Category, Customer, InvoiceSummary, Offer, Product, ShopProfile, StockEntry, User } from "../api/types";
 
 /** Stored user; `password` is plain text because this is fake demo data. */
 export interface DbUser extends User {
@@ -13,6 +13,9 @@ export interface Db {
   offers: Offer[];
   profile: ShopProfile;
   bookings: Booking[];
+  customers: Customer[];
+  stock: StockEntry[];
+  invoices: InvoiceSummary[];
   /** Last id handed out per table. */
   seq: Record<string, number>;
 }
@@ -28,6 +31,9 @@ export function emptyDb(): Db {
       about_text: "", owner_name: "", owner_role: "Owner", owner_message: "", owner_photo_url: null,
     },
     bookings: [],
+    customers: [],
+    stock: [],
+    invoices: [],
     seq: {},
   };
 }

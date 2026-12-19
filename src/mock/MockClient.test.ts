@@ -99,13 +99,15 @@ describe("MockClient", () => {
 
   it("stores bookings with increasing ids and resets to seed", async () => {
     const api = new MockClient({ latencyMs: 0 });
+    const seeded = api.db.bookings.length;
     const a = await api.post<{ id: number }>("/api/bookings", { name: "A", phone: "9876543210", product_id: 1 });
     const b = await api.post<{ id: number }>("/api/bookings", { name: "B", phone: "9876543210" });
+    expect(a.id).toBe(seeded + 1);
     expect(b.id).toBe(a.id + 1);
-    expect(api.db.bookings[0]).toMatchObject({ phone: "9876543210", product_name: "Samsung Galaxy M35 5G" });
+    expect(api.db.bookings.find((x) => x.id === a.id)).toMatchObject({ phone: "9876543210", product_name: "Samsung Galaxy M35 5G" });
     api.reset();
-    expect(api.db.bookings).toHaveLength(0);
-    expect((await api.post<{ id: number }>("/api/bookings", { name: "C", phone: "9876543210" })).id).toBe(1);
+    expect(api.db.bookings).toHaveLength(seeded);
+    expect((await api.post<{ id: number }>("/api/bookings", { name: "C", phone: "9876543210" })).id).toBe(seeded + 1);
   });
 
   it("pages stably through products tied on price and created_at", async () => {
