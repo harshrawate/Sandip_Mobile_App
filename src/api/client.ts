@@ -79,6 +79,11 @@ export function getApi(): ApiClient {
   return instance;
 }
 
+/** True when the app runs on the in-memory demo backend (no EXPO_PUBLIC_API_URL). */
+export function isMockMode(): boolean {
+  return getApi() instanceof MockClient;
+}
+
 export function __resetApiForTests(): void {
   instance = null;
 }

@@ -1,0 +1,54 @@
+import { ActivityIndicator, Pressable, StyleSheet, Text } from "react-native";
+import { colors, font, radius, spacing } from "../theme";
+
+type Variant = "primary" | "secondary" | "danger";
+
+interface Props {
+  title: string;
+  onPress: () => void;
+  variant?: Variant;
+  busy?: boolean;
+  disabled?: boolean;
+}
+
+const BG: Record<Variant, string> = { primary: colors.green700, secondary: colors.bg, danger: colors.danger };
+const FG: Record<Variant, string> = { primary: "#ffffff", secondary: colors.green700, danger: "#ffffff" };
+
+export function Button({ title, onPress, variant = "primary", busy = false, disabled = false }: Props) {
+  const inactive = disabled || busy;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled: inactive, busy }}
+      onPress={() => {
+        if (inactive) return;
+        onPress();
+      }}
+      style={({ pressed }) => [
+        styles.base,
+        { backgroundColor: BG[variant], borderColor: variant === "secondary" ? colors.green700 : BG[variant] },
+        (disabled || busy) && styles.dim,
+        pressed && !inactive && styles.pressed,
+      ]}
+    >
+      {busy ? <ActivityIndicator color={FG[variant]} style={styles.spinner} /> : null}
+      <Text style={[styles.text, { color: FG[variant] }]}>{title}</Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  base: {
+    minHeight: 48,
+    paddingHorizontal: spacing.xl,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  text: { fontSize: font.md, fontWeight: "600" },
+  spinner: { marginRight: spacing.sm },
+  dim: { opacity: 0.6 },
+  pressed: { opacity: 0.85 },
+});
