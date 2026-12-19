@@ -57,7 +57,7 @@ Each line is pinned by a test in the owning task:
 
 **Interfaces:**
 - Consumes: web `frontend/src/lib/format.ts`, `invoiceMath.ts` (+`invoiceMath.test.ts`), `errors.ts`.
-- Produces: `formatINR(value: string | number, digits?: number): string`, `normalizePhone(input: string): string | null`, `discountPercent(price, mrp)`, `todayIST(): string` (YYYY-MM-DD in Asia/Kolkata), `isMoney(s: string): boolean`, `computeTotals(items, discountPaise, paidPaise)` and paise helpers exactly as web, `errorMessage(e: unknown): string`, `ApiError` class (`status`, `message`, `detail`).
+- Produces: `formatINR(value: string | number, digits?: number): string`, `normalizePhone(input: string): string | null`, `discountPercent(price, mrp)`, `todayIST(): string` (YYYY-MM-DD in Asia/Kolkata), `isMoney(s: string): boolean`, `computeTotals(items, discountPaise)` (no paid arg, as web/backend; balance = max(total,0) - paid computed in the form) and paise helpers exactly as web, `errorMessage(e: unknown): string`, `ApiError` class (`status`, `message`, `detail`).
 
 - [ ] **Step 1:** Port the web tests first (copy `invoiceMath.test.ts` cases incl. `2 x 500.00 @18% -> 1180.00` and `1 x 0.05 @50% -> tax 0.03`; `normalizePhone` cases: `+91`, `0091`, leading `0`, bare `91` only when 12 digits, Unicode digits rejected; `formatINR`; `todayIST` with a mocked clock around 18:30 UTC rollover). Run (fail).
 - [ ] **Step 2:** Port implementations unchanged in behaviour; no DOM APIs. Run (pass).
