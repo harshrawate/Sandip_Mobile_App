@@ -13,7 +13,7 @@ export function StickyActionBar({ onBook }: { onBook: () => void }) {
   return (
     <View style={[styles.bar, { paddingBottom: spacing.sm + insets.bottom }]}>
       <View style={styles.main}>
-        <Button title="Book shop visit" onPress={onBook} />
+        <Button title="Book shop visit" onPress={onBook} numberOfLines={1} />
       </View>
       {profile.hasPhone ? (
         <View style={styles.side}>
@@ -39,6 +39,6 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },
-  main: { flex: 2, minWidth: 140 },
+  main: { flex: 3 },
   side: { flex: 1 },
 });

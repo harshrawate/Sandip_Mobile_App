@@ -58,14 +58,14 @@ export default function ProductScreen() {
   } else if (!p || loading) {
     body = <Skeleton />;
   } else {
-    body = <Details p={p} />;
+    body = <Details key={p.id} p={p} />;
   }
 
   return (
     <View style={styles.screen}>
       <BackHeader title={p?.name ?? "Product"} />
       {body}
-      {p && !error ? (
+      {p && !error && !loading ? (
         <>
           <StickyActionBar onBook={() => setBooking(true)} />
           <BookVisitSheet product={p} visible={booking} onClose={() => setBooking(false)} />
@@ -80,7 +80,7 @@ function Details({ p }: { p: Product }) {
   const specs = Object.entries(p.specs ?? {});
   return (
     <ScrollView style={styles.fill} contentContainerStyle={styles.content}>
-      <ImageGallery images={p.images} name={p.name} />
+      <ImageGallery key={p.id} images={p.images} name={p.name} />
       <View style={styles.info}>
         <Text style={styles.brand}>{p.brand}</Text>
         <Text accessibilityRole="header" style={styles.name}>

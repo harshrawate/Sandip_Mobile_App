@@ -31,6 +31,11 @@ export interface ShopDetails {
   /** Always http(s). */
   mapUrl: string;
   aboutText: string;
+  ownerName: string;
+  ownerRole: string;
+  ownerMessage: string;
+  /** Raw path or URL from the API; resolve with resolveMediaUrl. */
+  ownerPhotoUrl: string | null;
 }
 
 const SAFE_URL = /^https?:\/\//i;
@@ -59,6 +64,10 @@ export function resolveProfile(p: Partial<ShopProfile> | null): ShopDetails {
     hours: p?.hours?.trim() || SHOP_HOURS,
     mapUrl: SAFE_URL.test(p?.map_url ?? "") ? p!.map_url! : SHOP_MAP_URL,
     aboutText: p?.about_text?.trim() || ABOUT_TEXT,
+    ownerName: p?.owner_name?.trim() ?? "",
+    ownerRole: p?.owner_role?.trim() || "Owner",
+    ownerMessage: p?.owner_message?.trim() ?? "",
+    ownerPhotoUrl: p?.owner_photo_url || null,
   };
 }
 

@@ -14,7 +14,8 @@ import { TextField } from "./TextField";
 export const NAME_MAX = 80;
 
 interface Props {
-  product: Pick<Product, "id" | "name">;
+  /** Omit for a general visit request (e.g. from Contact). */
+  product?: Pick<Product, "id" | "name"> | null;
   visible: boolean;
   onClose: () => void;
 }
@@ -63,7 +64,7 @@ export function BookVisitSheet({ product, visible, onClose }: Props) {
     inFlight.current = true;
     setBusy(true);
     try {
-      await api.post("/api/bookings", { name: trimmed, phone: ten, product_id: product.id });
+      await api.post("/api/bookings", product ? { name: trimmed, phone: ten, product_id: product.id } : { name: trimmed, phone: ten });
       if (alive.current) setDone(true);
     } catch (e) {
       if (alive.current) setFormErr(errorMessage(e, "Could not send your request. Check your connection and try again."));
@@ -82,7 +83,7 @@ export function BookVisitSheet({ product, visible, onClose }: Props) {
           <Text accessibilityRole="header" style={styles.title}>
             Thanks, we will see you at the shop
           </Text>
-          <Text style={styles.sub}>{`We have noted your interest in ${product.name}.`}</Text>
+          <Text style={styles.sub}>{product ? `We have noted your interest in ${product.name}.` : "We have noted your request."}</Text>
           <View style={styles.stack}>
             {profile.hasPhone ? <Button title="Call" variant="secondary" onPress={() => open(`tel:${profile.phone}`)} /> : null}
             {profile.hasWhatsapp ? (
@@ -96,7 +97,7 @@ export function BookVisitSheet({ product, visible, onClose }: Props) {
           <Text accessibilityRole="header" style={styles.title}>
             Book shop visit
           </Text>
-          <Text style={styles.sub}>{product.name}</Text>
+          <Text style={styles.sub}>{product ? product.name : "We will note your visit"}</Text>
           <TextField
             label="Your name"
             value={name}

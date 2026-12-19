@@ -48,5 +48,8 @@ const styles = StyleSheet.create({
     borderTopRightRadius: radius.lg,
     padding: spacing.lg,
     maxHeight: "90%",
+    width: "100%",
+    maxWidth: 560,
+    alignSelf: "center",
   },
 });

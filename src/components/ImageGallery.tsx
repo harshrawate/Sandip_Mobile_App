@@ -14,18 +14,21 @@ import type { ProductImage } from "../api/types";
 import { colors, font, radius, spacing } from "../theme";
 
 const MAX_W = 520;
+/** Short, wide viewports (landscape / desktop) get a smaller gallery so it does not fill the screen. */
+const SHORT_MAX_W = 360;
 
 /** Square, swipeable photo pager. Reserves its box up front (no layout shift) and shows a placeholder with no photos. */
 export function ImageGallery({ images, name }: { images: ProductImage[]; name: string }) {
-  const { width: winW } = useWindowDimensions();
-  const [width, setWidth] = useState(Math.min(winW - spacing.lg * 2, MAX_W));
+  const { width: winW, height: winH } = useWindowDimensions();
+  const maxW = winH < 900 && winW > 700 ? SHORT_MAX_W : MAX_W;
+  const [width, setWidth] = useState(Math.min(winW - spacing.lg * 2, maxW));
   const [index, setIndex] = useState(0);
   const list = useRef<FlatList<ProductImage>>(null);
   const count = images.length;
 
   if (count === 0) {
     return (
-      <View style={[styles.box, styles.empty]}>
+      <View style={[styles.box, { maxWidth: maxW }, styles.empty]}>
         <Text style={styles.emptyText}>No photo</Text>
       </View>
     );
@@ -39,7 +42,7 @@ export function ImageGallery({ images, name }: { images: ProductImage[]; name: s
 
   return (
     <View
-      style={styles.box}
+      style={[styles.box, { maxWidth: maxW }]}
       onLayout={(e) => {
         const w = e.nativeEvent.layout.width;
         if (w > 0 && w !== width) setWidth(w);

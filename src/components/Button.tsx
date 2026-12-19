@@ -9,16 +9,21 @@ interface Props {
   variant?: Variant;
   busy?: boolean;
   disabled?: boolean;
+  numberOfLines?: number;
+  accessibilityLabel?: string;
+  /** Minimum height in dp (default 48). */
+  height?: number;
 }
 
 const BG: Record<Variant, string> = { primary: colors.green700, secondary: colors.bg, danger: colors.danger };
 const FG: Record<Variant, string> = { primary: colors.white, secondary: colors.green700, danger: colors.white };
 
-export function Button({ title, onPress, variant = "primary", busy = false, disabled = false }: Props) {
+export function Button({ title, onPress, variant = "primary", busy = false, disabled = false, numberOfLines, accessibilityLabel, height }: Props) {
   const inactive = disabled || busy;
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled: inactive, busy }}
       onPress={() => {
         if (inactive) return;
@@ -26,13 +31,14 @@ export function Button({ title, onPress, variant = "primary", busy = false, disa
       }}
       style={({ pressed }) => [
         styles.base,
+        height ? { minHeight: height } : null,
         { backgroundColor: BG[variant], borderColor: variant === "secondary" ? colors.green700 : BG[variant] },
         (disabled || busy) && styles.dim,
         pressed && !inactive && styles.pressed,
       ]}
     >
       {busy ? <ActivityIndicator color={FG[variant]} style={styles.spinner} /> : null}
-      <Text style={[styles.text, { color: FG[variant] }]}>{title}</Text>
+      <Text numberOfLines={numberOfLines} style={[styles.text, { color: FG[variant] }]}>{title}</Text>
     </Pressable>
   );
 }
