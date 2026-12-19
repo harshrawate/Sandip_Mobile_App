@@ -3,3 +3,13 @@ node_modules/
 .expo/
 dist/
 .env
+
+# expo
+.expo/
+web-build/
+expo-env.d.ts
+*.tsbuildinfo
+.env*.local
+/ios
+/android
+*.jks
