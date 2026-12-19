@@ -12,7 +12,7 @@ Run on a real phone. Test at least a small phone (about 360 x 640 dp) and a larg
 - [ ] Slow or no network: error with Retry, no blank screen.
 
 ## Public app
-- [ ] Home: offers carousel swipes and auto-moves; tapping an offer opens its link (the demo offers open the Mobiles and Accessories category pages, not "Unmatched Route"); product sections load.
+- [ ] Shop: offers carousel swipes and auto-moves; tapping an offer opens its link (the demo offers open the Mobiles and Accessories category pages, not "Unmatched Route"); product sections load.
 - [ ] Shop: product grid, search, filter sheet (opens, closes with back), sort, Load more.
 - [ ] Category page opens from Home/Shop and back works.
 - [ ] Product: photo gallery swipes, details, price. Book shop visit sheet: validation for name and phone, success message.

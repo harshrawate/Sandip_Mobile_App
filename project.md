@@ -38,7 +38,7 @@ Repos: this repo (GitHub harshrawate/Sandip_Mobile_App, nothing pushed yet) and 
 
 - Design and plan approved by the owner; building with subagent-driven development (one subagent per task, review after each).
 - Milestone 1 (public app, Tasks 1-9) complete on mock data: scaffold, libs, API client + auth, mock backend, UI kit, Home, Shop + offers carousel, Product + Book shop visit, About + Contact. Milestone 2 (staff admin, Tasks 10-16): shell, dashboard, bookings, products and offers admin (with photos), customers and dues admin, stock-in log and report, invoices (create, PDF share, admin cancel), employees (add, edit, reset password, activate/deactivate; admin only) and shop profile (text fields, owner photo; admin only) done, so Milestone 2 is complete; Task 17 (README, `docs/real-backend-checklist.md`, `docs/manual-qa.md`) done.
-- All 17 tasks done. Next: final review, then owner approval to push (nothing pushed yet). Then run the manual QA on a phone and the real-backend checklist once the backend is deployed.
+- All 17 tasks done. Final whole-branch review done and its fix wave re-reviewed (416 tests, tsc clean). Next: owner approval to push (nothing pushed yet). Then run the manual QA on a phone and the real-backend checklist once the backend is deployed.
 
 ## Open items
 
