@@ -37,7 +37,7 @@ Repos: this repo (GitHub harshrawate/Sandip_Mobile_App, nothing pushed yet) and 
 ## Current status
 
 - Design and plan approved by the owner; building with subagent-driven development (one subagent per task, review after each).
-- Tasks 1-6 done (scaffold, ported libs, API client + auth, mock backend with seed data, UI kit + hooks, public tabs + Home). Task 7 (Shop, Category, filters, offers carousel) next; Tasks 8-17 pending. Update this section as tasks complete.
+- Milestone 1 (public app, Tasks 1-9) complete on mock data: scaffold, libs, API client + auth, mock backend, UI kit, Home, Shop + offers carousel, Product + Book shop visit, About + Contact. Milestone 2 (staff admin, Tasks 10-16) next; Task 17 docs last. Update this section as tasks complete.
 
 ## Open items
 
