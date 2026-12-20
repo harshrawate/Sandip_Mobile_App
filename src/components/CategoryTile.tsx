@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text } from "react-native";
 import { colors, font, radius, spacing } from "../theme";
 
-export function CategoryTile({ name, width, onPress }: { name: string; width: number; onPress: () => void }) {
+export function CategoryTile({ name, icon, width, onPress }: { name: string; icon?: string; width: number; onPress: () => void }) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -9,6 +9,11 @@ export function CategoryTile({ name, width, onPress }: { name: string; width: nu
       onPress={onPress}
       style={({ pressed }) => [styles.tile, { width }, pressed && styles.pressed]}
     >
+      {icon ? (
+        <Text style={styles.icon} accessibilityElementsHidden importantForAccessibility="no">
+          {icon}
+        </Text>
+      ) : null}
       <Text style={styles.name} numberOfLines={2}>
         {name}
       </Text>
@@ -18,14 +23,17 @@ export function CategoryTile({ name, width, onPress }: { name: string; width: nu
 
 const styles = StyleSheet.create({
   tile: {
-    minHeight: 72,
+    minHeight: 96,
+    alignItems: "center",
     justifyContent: "center",
-    padding: spacing.md,
-    borderRadius: radius.lg,
+    gap: spacing.xs,
+    padding: spacing.sm,
+    borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: "#bbf7d0",
     backgroundColor: colors.green50,
   },
   pressed: { opacity: 0.85 },
-  name: { fontSize: font.md, fontWeight: "600", color: colors.green700 },
+  icon: { fontSize: 30, lineHeight: 38 },
+  name: { fontSize: font.sm, fontWeight: "600", color: "#166534", textAlign: "center" },
 });

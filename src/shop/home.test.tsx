@@ -61,7 +61,7 @@ test("shows skeletons then categories and featured products", async () => {
   release();
   await waitFor(() => expect(screen.getAllByLabelText(/ category$/).length).toBe(3));
   await waitFor(() => expect(screen.queryAllByTestId("skeleton-card", { hidden: true })).toHaveLength(0));
-  expect(screen.getByText("Featured products")).toBeTruthy();
+  expect(screen.getByText("Featured")).toBeTruthy();
   expect(screen.getAllByLabelText(/₹/).length).toBeGreaterThan(0);
 });
 
@@ -70,12 +70,43 @@ test("hides the featured row when empty", async () => {
     app(new TestClient({ "/api/products": () => [] })),
   );
   await waitFor(() => expect(screen.getAllByLabelText(/ category$/).length).toBe(3));
-  expect(screen.queryByText("Featured products")).toBeNull();
+  expect(screen.queryByText("Featured")).toBeNull();
 });
 
 test("shows retry on failure", async () => {
   await render(app(new TestClient({ "/api/categories": () => Promise.reject(new Error("x")) })));
   expect(await screen.findByText("Try again")).toBeTruthy();
+});
+
+test("hero shows website copy; Shop now goes to /shop", async () => {
+  await render(app(new TestClient()));
+  await waitFor(() => expect(screen.getByText(/^Welcome to /)).toBeTruthy());
+  expect(screen.getByText("Mobiles, accessories & home appliances — see them in person")).toBeTruthy();
+  await fireEvent.press(screen.getByLabelText("Shop now"));
+  expect(mockPush).toHaveBeenCalledWith({ pathname: "/shop" });
+});
+
+test("hero Book shop visit opens the booking sheet", async () => {
+  await render(app(new TestClient()));
+  expect(screen.queryByText("Your name")).toBeNull();
+  await fireEvent.press(screen.getByLabelText("Book shop visit"));
+  expect(await screen.findByLabelText(/name/i)).toBeTruthy();
+});
+
+test("Search button submits the query to /shop?q", async () => {
+  await render(app(new TestClient()));
+  await fireEvent.changeText(screen.getByLabelText("Search products"), " tv ");
+  await fireEvent.press(screen.getByLabelText("Search"));
+  expect(mockPush).toHaveBeenCalledWith({ pathname: "/shop", params: { q: "tv" } });
+});
+
+test("category tiles show emoji and route to the category", async () => {
+  await render(app(new TestClient()));
+  await waitFor(() => expect(screen.getAllByLabelText(/ category$/).length).toBe(3));
+  expect(screen.getByText("📱", { hidden: true })).toBeTruthy();
+  const tile = screen.getAllByLabelText(/ category$/)[0];
+  await fireEvent.press(tile);
+  expect(mockPush).toHaveBeenCalledWith({ pathname: "/category/[slug]", params: { slug: expect.any(String) } });
 });
 
 test("empty search term navigates to plain /shop", async () => {
@@ -115,7 +146,7 @@ test("both lists failing show one retry; featured error keeps its heading", asyn
 test("featured-only failure shows heading with retry", async () => {
   await render(app(new TestClient({ "/api/products": () => Promise.reject(new Error("x")) })));
   expect(await screen.findByText("Try again")).toBeTruthy();
-  expect(screen.getByText("Featured products")).toBeTruthy();
+  expect(screen.getByText("Featured")).toBeTruthy();
 });
 
 test("name is a skeleton while the profile loads", async () => {
